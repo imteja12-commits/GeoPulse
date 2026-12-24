@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">GeoPulse</string>
+    <string name="notification_channel_tracking_name">Active Location Tracking</string>
+    <string name="notification_channel_tracking_desc">Shown while GeoPulse is actively tracking your location at your explicit request.</string>
+    <string name="notification_action_pause">Pause</string>
+    <string name="notification_action_resume">Resume</string>
+    <string name="notification_action_stop">Stop</string>
+</resources>

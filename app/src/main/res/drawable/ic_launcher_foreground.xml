@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer GPS signal arcs -->
+    <path
+        android:pathData="M 77.663,34.418 A 26.800,26.800 0 0,1 79.762,54.387"
+        android:strokeWidth="2.3"
+        android:strokeColor="#A600E5FF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M 28.238,54.387 A 26.800,26.800 0 0,1 30.337,34.418"
+        android:strokeWidth="2.3"
+        android:strokeColor="#A600E5FF"
+        android:strokeLineCap="round" />
+    <!-- Inner GPS signal arcs -->
+    <path
+        android:pathData="M 71.741,35.033 A 21.400,21.400 0 0,1 73.550,55.704"
+        android:strokeWidth="2.8"
+        android:strokeColor="#FF22D3EE"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M 34.450,55.704 A 21.400,21.400 0 0,1 36.259,35.033"
+        android:strokeWidth="2.8"
+        android:strokeColor="#FF22D3EE"
+        android:strokeLineCap="round" />
+    <!-- Pin body with hollow aperture -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M 40.226,54.324 A 15.600,15.600 0 1,1 67.774,54.324 C 63.974,61.524 57.000,73.700 54.000,78.500 C 51.000,73.700 44.026,61.524 40.226,54.324 Z M 46.400,47.000 A 7.600,7.600 0 1,1 61.600,47.000 A 7.600,7.600 0 1,1 46.400,47.000 Z" />
+    <!-- Electric cyan GPS pulse core -->
+    <path
+        android:fillColor="#FF00E5FF"
+        android:pathData="M 50.100,47.000 A 3.900,3.900 0 1,1 57.900,47.000 A 3.900,3.900 0 1,1 50.100,47.000 Z" />
+</vector>

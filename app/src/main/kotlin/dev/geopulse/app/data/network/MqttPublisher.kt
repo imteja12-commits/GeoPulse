@@ -1,0 +1,96 @@
+package dev.geopulse.app.data.network
+
+import dev.geopulse.app.domain.model.DestinationConfig
+import dev.geopulse.app.domain.model.LocationSample
+import dev.geopulse.app.domain.model.TriggerMode
+import java.nio.charset.StandardCharsets
+import java.time.Instant
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import javax.net.ssl.SSLContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.eclipse.paho.client.mqttv3.MqttClient
+import org.eclipse.paho.client.mqttv3.MqttConnectOptions
+import org.eclipse.paho.client.mqttv3.MqttMessage
+import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
+
+@Singleton
+class MqttPublisher @Inject constructor() {
+    private val json = Json { encodeDefaults = true }
+
+    suspend fun publish(
+        config: DestinationConfig.Mqtt,
+        sample: LocationSample,
+        mode: TriggerMode,
+        formattedMessage: String,
+    ): HttpDispatchResult = withContext(Dispatchers.IO) {
+        val broker = config.brokerUrl.trim()
+        val topic = config.topic.trim()
+        if (broker.isBlank() || topic.isBlank()) {
+            return@withContext HttpDispatchResult(false, null, "MQTT broker URL or topic is missing", retryable = false)
+        }
+        val clientId = config.clientId.trim().ifBlank { "geopulse-${UUID.randomUUID().toString().take(8)}" }
+        var client: MqttClient? = null
+        try {
+            client = MqttClient(broker, clientId, MemoryPersistence())
+            val options = MqttConnectOptions().apply {
+                isCleanSession = true
+                connectionTimeout = 10
+                keepAliveInterval = 20
+                if (config.username.isNotBlank()) {
+                    userName = config.username.trim()
+                }
+                if (config.password.isNotBlank()) {
+                    password = config.password.toCharArray()
+                }
+                if (broker.startsWith("ssl://", ignoreCase = true)) {
+                    socketFactory = SSLContext.getDefault().socketFactory
+                }
+            }
+            client.connect(options)
+            val payload = GenericWebhookPayload(
+                mode = mode.name,
+                message = formattedMessage,
+                latitude = sample.latitude,
+                longitude = sample.longitude,
+                accuracyMeters = sample.accuracyMeters,
+                altitudeMeters = sample.altitudeMeters,
+                speedKmh = sample.speedKmh,
+                bearingDegrees = sample.bearingDegrees,
+                batteryPercent = sample.batteryPercent,
+                provider = sample.provider,
+                timestampMillis = sample.timestampMillis,
+                timestampIso = Instant.ofEpochMilli(sample.timestampMillis).toString(),
+                googleMapsUrl = sample.googleMapsUrl,
+            )
+            val message = MqttMessage(json.encodeToString(payload).toByteArray(StandardCharsets.UTF_8)).apply {
+                qos = config.qos.coerceIn(0, 2)
+                isRetained = config.retained
+            }
+            client.publish(topic, message)
+            client.disconnect()
+            HttpDispatchResult(
+                success = true,
+                httpCode = null,
+                message = "Published to MQTT topic $topic (QoS ${message.qos})",
+                retryable = false,
+            )
+        } catch (e: Exception) {
+            HttpDispatchResult(
+                success = false,
+                httpCode = null,
+                message = SecretRedactor.redact("MQTT error: ${e.message ?: e.javaClass.simpleName}"),
+                retryable = true,
+            )
+        } finally {
+            runCatching {
+                if (client?.isConnected == true) client.disconnectForcibly(500, 500)
+                client?.close()
+            }
+        }
+    }
+}
