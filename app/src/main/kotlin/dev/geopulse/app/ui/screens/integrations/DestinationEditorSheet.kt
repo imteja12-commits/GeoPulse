@@ -59,6 +59,9 @@ fun DestinationEditorSheet(
 
     var name by remember(initialDestination.id) { mutableStateOf(initialDestination.name) }
     var enabled by remember(initialDestination.id) { mutableStateOf(initialDestination.enabled) }
+    var includeCoordinateImage by remember(initialDestination.id) {
+        mutableStateOf(initialDestination.effectiveIncludeCoordinateImage)
+    }
     var template by remember(initialDestination.id) { mutableStateOf(initialDestination.messageTemplate) }
     var minDistText by remember(initialDestination.id) {
         mutableStateOf(if (initialDestination.minDistanceMeters > 0f) initialDestination.minDistanceMeters.toInt().toString() else "0")
@@ -82,6 +85,7 @@ fun DestinationEditorSheet(
     fun buildDraft(): Destination = initialDestination.copy(
         name = name.trim().ifBlank { initialDestination.type.displayName },
         enabled = enabled,
+        includeCoordinateImage = includeCoordinateImage,
         messageTemplate = template.ifBlank { Destination.DEFAULT_TEMPLATE },
         minDistanceMeters = minDistText.toFloatOrNull()?.coerceAtLeast(0f) ?: 0f,
         minSpeedKmh = minSpeedText.toFloatOrNull()?.coerceAtLeast(0f) ?: 0f,
@@ -97,7 +101,7 @@ fun DestinationEditorSheet(
             speedMetersPerSecond = 3.2f,
             bearingDegrees = 45f,
             timestampMillis = System.currentTimeMillis(),
-            batteryPercent = 88,
+            batteryPercent = null,
         )
     }
 
@@ -109,17 +113,18 @@ fun DestinationEditorSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = GeoSpacing.md, vertical = GeoSpacing.xs),
-            verticalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
+                .padding(horizontal = GeoSpacing.screenHorizontal, vertical = GeoSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(GeoSpacing.md),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 DestinationIconBadge(type = initialDestination.type)
-                Spacer(modifier = Modifier.width(GeoSpacing.sm))
+                Spacer(modifier = Modifier.width(14.dp))
                 Column {
                     Text(
                         text = initialDestination.type.displayName,
                         style = MaterialTheme.typography.titleLarge,
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = initialDestination.type.shortDescription,
                         style = MaterialTheme.typography.bodySmall,
@@ -142,6 +147,31 @@ fun DestinationEditorSheet(
                 subtitle = "Forward new location fixes to this endpoint",
                 checked = enabled,
                 onCheckedChange = { enabled = it },
+            )
+
+            val imageToggleSubtitle = when (initialDestination.type) {
+                dev.geopulse.app.domain.model.DestinationType.DISCORD ->
+                    "Attaches a 1200×630 PNG radar card directly inside the Discord embed"
+                dev.geopulse.app.domain.model.DestinationType.TELEGRAM ->
+                    "Sends a 1200×630 PNG coordinate card photo with an interactive Maps button"
+                dev.geopulse.app.domain.model.DestinationType.SLACK ->
+                    "Formats coordinate fields and Maps CTA as a rich Slack Block Kit card"
+                dev.geopulse.app.domain.model.DestinationType.EMAIL ->
+                    "Embeds and attaches the 1200×630 PNG coordinate card in the email"
+                dev.geopulse.app.domain.model.DestinationType.WEBHOOK ->
+                    "Includes base64 PNG coordinate card fields in the webhook JSON payload"
+                dev.geopulse.app.domain.model.DestinationType.MQTT ->
+                    "Includes base64 PNG coordinate card metadata in the MQTT JSON payload"
+            }
+            GeoSwitchRow(
+                title = when (initialDestination.type) {
+                    dev.geopulse.app.domain.model.DestinationType.SLACK -> "Rich Block Kit Card Layout"
+                    else -> "Include Coordinate Card Image"
+                },
+                subtitle = imageToggleSubtitle,
+                checked = includeCoordinateImage,
+                onCheckedChange = { includeCoordinateImage = it },
+                iconRes = GeoIcons.Image,
             )
 
             // Type-specific fields

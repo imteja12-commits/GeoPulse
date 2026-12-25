@@ -85,6 +85,8 @@ object GeoIcons {
     val ExternalLink = R.drawable.ic_ui_external_link
     val Sliders = R.drawable.ic_ui_sliders
     val Activity = R.drawable.ic_ui_activity
+    val Image = R.drawable.ic_ui_image
+    val Download = R.drawable.ic_ui_download
 }
 
 @Composable
@@ -111,7 +113,7 @@ fun GeoVectorIcon(
 fun DestinationIconBadge(
     type: DestinationType,
     modifier: Modifier = Modifier,
-    containerSize: Dp = 40.dp,
+    containerSize: Dp = 44.dp,
     iconSize: Dp = 22.dp,
 ) {
     val containerColor = when (type) {
@@ -126,7 +128,7 @@ fun DestinationIconBadge(
     Box(
         modifier = modifier
             .size(containerSize)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(containerColor),
         contentAlignment = Alignment.Center,
     ) {

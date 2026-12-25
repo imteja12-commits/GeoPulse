@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +47,8 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import dev.geopulse.app.domain.location.TemplateFormatter
 import dev.geopulse.app.domain.model.LocationSample
 import dev.geopulse.app.domain.model.TrackingStatus
+import dev.geopulse.app.domain.model.TriggerMode
+import dev.geopulse.app.ui.components.CoordinateCardPreviewSheet
 import dev.geopulse.app.ui.components.GeoCard
 import dev.geopulse.app.ui.components.GeoConfirmDialog
 import dev.geopulse.app.ui.components.GeoDestructiveButton
@@ -72,6 +74,7 @@ fun LiveMapScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showStopConfirm by remember { mutableStateOf(false) }
+    var showCoordinateCard by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { onShowMessage(it) }
@@ -92,6 +95,17 @@ fun LiveMapScreen(
         )
     }
 
+    val activeSample = uiState.trackingState.lastSample
+    if (showCoordinateCard && activeSample != null) {
+        CoordinateCardPreviewSheet(
+            sample = activeSample,
+            mode = if (uiState.trackingState.status == TrackingStatus.TRACKING) TriggerMode.PERIODIC else TriggerMode.ONE_TIME,
+            trail = uiState.trackingState.trail,
+            onShowMessage = onShowMessage,
+            onDismiss = { showCoordinateCard = false },
+        )
+    }
+
     LiveMapContent(
         uiState = uiState,
         onPingNow = viewModel::pingNow,
@@ -99,6 +113,7 @@ fun LiveMapScreen(
         onPause = viewModel::pauseTracking,
         onResume = viewModel::resumeTracking,
         onStop = { showStopConfirm = true },
+        onOpenCoordinateCard = { showCoordinateCard = true },
     )
 }
 
@@ -111,6 +126,7 @@ fun LiveMapContent(
     onResume: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCoordinateCard: () -> Unit = {},
 ) {
     val tracking = uiState.trackingState
     val sample = tracking.lastSample
@@ -131,12 +147,13 @@ fun LiveMapContent(
             )
         }
 
-        // Top floating status & action pill
+        // Top floating status & action pills
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                .widthIn(max = GeoSpacing.maxContentWidth)
                 .fillMaxWidth()
-                .padding(GeoSpacing.md),
+                .padding(horizontal = GeoSpacing.screenHorizontal, vertical = GeoSpacing.md),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -148,33 +165,45 @@ fun LiveMapContent(
             }
             GeoStatusBadge(label = statusText, tone = tone, iconRes = iconRes)
 
-            FilledTonalIconButton(
-                onClick = onPingNow,
-                enabled = !uiState.isPinging,
-            ) {
-                GeoVectorIcon(
-                    resId = GeoIcons.Crosshair,
-                    contentDescription = "Refresh current GPS position",
-                    size = 20.dp,
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs)) {
+                if (sample != null) {
+                    FilledTonalIconButton(onClick = onOpenCoordinateCard) {
+                        GeoVectorIcon(
+                            resId = GeoIcons.Image,
+                            contentDescription = "Generate coordinate image card",
+                            size = 20.dp,
+                        )
+                    }
+                }
+                FilledTonalIconButton(
+                    onClick = onPingNow,
+                    enabled = !uiState.isPinging,
+                ) {
+                    GeoVectorIcon(
+                        resId = GeoIcons.Crosshair,
+                        contentDescription = "Refresh current GPS position",
+                        size = 20.dp,
+                    )
+                }
             }
         }
 
-        // Floating Bottom Telemetry Overlay Card (16dp padding, 8dp tonal elevation feel)
+        // Floating Bottom Telemetry Overlay Sheet
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .widthIn(max = GeoSpacing.maxContentWidth)
                 .fillMaxWidth()
-                .padding(GeoSpacing.md),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                .padding(GeoSpacing.screenHorizontal),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
             tonalElevation = 8.dp,
             shadowElevation = 2.dp,
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(GeoSpacing.md),
+                    .padding(GeoSpacing.cardPadding),
             ) {
                 if (sample != null) {
                     Row(
@@ -188,12 +217,14 @@ fun LiveMapContent(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "${"%.6f".format(Locale.US, sample.latitude)}, ${"%.6f".format(Locale.US, sample.longitude)}",
                                 style = GeoPulseTheme.telemetryTypography.coordinatePrimary,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
+                        Spacer(modifier = Modifier.width(GeoSpacing.sm))
                         GeoStatusBadge(
                             label = sample.provider.uppercase(Locale.US),
                             tone = StatusTone.INFO,
@@ -201,11 +232,11 @@ fun LiveMapContent(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                    Spacer(modifier = Modifier.height(GeoSpacing.md))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         GeoMetricTile(
                             label = "Accuracy",
@@ -227,7 +258,7 @@ fun LiveMapContent(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(GeoSpacing.xs))
+                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
                     Text(
                         text = "Fix time: ${TemplateFormatter.formatTimestamp(sample.timestampMillis)}" +
                             (sample.bearingDegrees?.let { " • Bearing ${it.toInt()}°" } ?: ""),
@@ -240,7 +271,7 @@ fun LiveMapContent(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Spacer(modifier = Modifier.height(GeoSpacing.xxs))
+                    Spacer(modifier = Modifier.height(GeoSpacing.xs))
                     Text(
                         text = "Tap the crosshair icon or Start Tracking to center the map on your current location.",
                         style = MaterialTheme.typography.bodySmall,
@@ -248,13 +279,13 @@ fun LiveMapContent(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                Spacer(modifier = Modifier.height(GeoSpacing.md))
 
                 when (tracking.status) {
                     TrackingStatus.TRACKING -> {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+                            horizontalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
                         ) {
                             GeoTonalButton(
                                 text = "Pause",
@@ -273,7 +304,7 @@ fun LiveMapContent(
                     TrackingStatus.PAUSED -> {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+                            horizontalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
                         ) {
                             GeoPrimaryButton(
                                 text = "Resume",
@@ -292,7 +323,7 @@ fun LiveMapContent(
                     else -> {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+                            horizontalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
                         ) {
                             GeoPrimaryButton(
                                 text = "Start Tracking",
@@ -395,7 +426,6 @@ private fun TelemetryRadarCanvas(
             val cy = size.height * 0.40f
             val maxR = size.minDimension * 0.42f
 
-            // Subtle telemetry coordinate grid
             val step = 48.dp.toPx()
             var x = (cx % step)
             while (x < size.width) {
@@ -408,7 +438,6 @@ private fun TelemetryRadarCanvas(
                 y += step
             }
 
-            // Concentric radar range rings
             listOf(0.33f, 0.66f, 1.0f).forEach { factor ->
                 drawCircle(
                     color = accentColor.copy(alpha = 0.22f),
@@ -418,7 +447,6 @@ private fun TelemetryRadarCanvas(
                 )
             }
 
-            // Trail polyline relative to latest fix
             if (sample != null && trail.size >= 2) {
                 val scalePerDeg = 120_000f
                 val path = Path()
@@ -432,7 +460,6 @@ private fun TelemetryRadarCanvas(
                 drawPath(path = path, color = trailColor, style = Stroke(width = 3.dp.toPx()))
             }
 
-            // Accuracy circle + location beacon + bearing arrow
             val accPx = ((sample?.accuracyMeters ?: 15f).coerceIn(8f, 80f) / 80f) * (maxR * 0.48f)
             drawCircle(
                 color = accentColor.copy(alpha = 0.16f),
@@ -465,12 +492,12 @@ private fun TelemetryRadarCanvas(
             )
         }
 
-        // Non-blocking info notice when Google Maps API key is not configured
         GeoCard(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 68.dp, start = GeoSpacing.md, end = GeoSpacing.md),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+                .widthIn(max = GeoSpacing.maxContentWidth)
+                .padding(top = 72.dp, start = GeoSpacing.screenHorizontal, end = GeoSpacing.screenHorizontal),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GeoVectorIcon(
@@ -479,7 +506,7 @@ private fun TelemetryRadarCanvas(
                     size = 18.dp,
                     tint = MaterialTheme.colorScheme.primary,
                 )
-                Spacer(modifier = Modifier.width(GeoSpacing.xs))
+                Spacer(modifier = Modifier.width(GeoSpacing.sm))
                 Text(
                     text = if (!mapsConfigured) {
                         "Live Telemetry Radar active. Add MAPS_API_KEY in local.properties to enable Google Maps tiles."

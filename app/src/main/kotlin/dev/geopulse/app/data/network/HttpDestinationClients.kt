@@ -1,8 +1,16 @@
 package dev.geopulse.app.data.network
 
+import dev.geopulse.app.domain.location.CoordinateImageCard
+import dev.geopulse.app.domain.location.CoordinateTextFormatter
+import dev.geopulse.app.domain.location.TemplateFormatter
 import dev.geopulse.app.domain.model.DestinationConfig
 import dev.geopulse.app.domain.model.LocationSample
 import dev.geopulse.app.domain.model.TriggerMode
+import java.time.Instant
+import java.util.Base64
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -11,6 +19,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.Response
@@ -18,10 +27,6 @@ import retrofit2.http.Body
 import retrofit2.http.HeaderMap
 import retrofit2.http.POST
 import retrofit2.http.Url
-import java.time.Instant
-import java.util.Locale
-import javax.inject.Inject
-import javax.inject.Singleton
 
 interface DestinationHttpApi {
     @POST
@@ -55,6 +60,11 @@ data class GenericWebhookPayload(
     val timestampMillis: Long,
     val timestampIso: String,
     val googleMapsUrl: String,
+    val coordinateImageBase64: String? = null,
+    val coordinateImageMimeType: String? = null,
+    val coordinateImageFilename: String? = null,
+    val coordinateImageWidth: Int? = null,
+    val coordinateImageHeight: Int? = null,
 )
 
 @Singleton
@@ -64,13 +74,16 @@ class HttpDestinationClients(
 ) {
     @Inject
     constructor(api: DestinationHttpApi) : this(api, TELEGRAM_DEFAULT_BASE_URL)
+
     private val json = Json { encodeDefaults = true }
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+    private val pngMediaType = "image/png".toMediaType()
 
     suspend fun sendTelegram(
         config: DestinationConfig.Telegram,
         sample: LocationSample,
         formattedMessage: String,
+        imageCard: CoordinateImageCard? = null,
     ): HttpDispatchResult {
         val base = telegramBaseUrl.trimEnd('/')
         val token = config.botToken.trim()
@@ -79,21 +92,64 @@ class HttpDestinationClients(
             return HttpDispatchResult(false, null, "Telegram bot token or chat ID missing", retryable = false)
         }
 
-        val messagePayload = buildJsonObject {
-            put("chat_id", chatId)
-            put("text", formattedMessage)
-            if (config.parseMode.isNotBlank() && config.parseMode != "None") {
-                put("parse_mode", config.parseMode)
-            }
-            put("disable_web_page_preview", false)
+        val replyMarkup = buildJsonObject {
+            put(
+                "inline_keyboard",
+                buildJsonArray {
+                    add(
+                        buildJsonArray {
+                            add(
+                                buildJsonObject {
+                                    put("text", "Open in Google Maps")
+                                    put("url", sample.googleMapsUrl)
+                                },
+                            )
+                        },
+                    )
+                },
+            )
         }
 
-        val msgRes = executePost(
-            url = "$base/bot$token/sendMessage",
-            jsonBody = json.encodeToString(JsonObject.serializer(), messagePayload),
-        )
-        if (!msgRes.success || !config.sendNativeLocationPin) {
-            return msgRes
+        val primaryRes = if (imageCard != null) {
+            val multipart = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("chat_id", chatId)
+                .addFormDataPart("caption", formattedMessage.take(1024))
+                .apply {
+                    if (config.parseMode.isNotBlank() && config.parseMode != "None") {
+                        addFormDataPart("parse_mode", config.parseMode)
+                    }
+                    addFormDataPart("reply_markup", json.encodeToString(JsonObject.serializer(), replyMarkup))
+                }
+                .addFormDataPart(
+                    "photo",
+                    imageCard.fileName,
+                    imageCard.pngBytes.toRequestBody(pngMediaType),
+                )
+                .build()
+
+            executePostRequest(
+                url = "$base/bot$token/sendPhoto",
+                body = multipart,
+                successLabel = "Coordinate card photo delivered",
+            )
+        } else {
+            val messagePayload = buildJsonObject {
+                put("chat_id", chatId)
+                put("text", formattedMessage)
+                if (config.parseMode.isNotBlank() && config.parseMode != "None") {
+                    put("parse_mode", config.parseMode)
+                }
+                put("disable_web_page_preview", false)
+            }
+            executePost(
+                url = "$base/bot$token/sendMessage",
+                jsonBody = json.encodeToString(JsonObject.serializer(), messagePayload),
+            )
+        }
+
+        if (!primaryRes.success || !config.sendNativeLocationPin) {
+            return primaryRes
         }
 
         val locPayload = buildJsonObject {
@@ -107,12 +163,17 @@ class HttpDestinationClients(
             jsonBody = json.encodeToString(JsonObject.serializer(), locPayload),
         )
         return if (locRes.success) {
-            HttpDispatchResult(true, locRes.httpCode, "Message and Telegram location pin delivered", retryable = false)
+            val detail = if (imageCard != null) {
+                "Coordinate card photo and Telegram location pin delivered"
+            } else {
+                "Message and Telegram location pin delivered"
+            }
+            HttpDispatchResult(true, locRes.httpCode, detail, retryable = false)
         } else {
             HttpDispatchResult(
                 success = true,
-                httpCode = msgRes.httpCode,
-                message = "Message sent; location pin warning: ${locRes.message}",
+                httpCode = primaryRes.httpCode,
+                message = "Primary message sent; location pin warning: ${locRes.message}",
                 retryable = false,
             )
         }
@@ -123,55 +184,197 @@ class HttpDestinationClients(
         sample: LocationSample,
         mode: TriggerMode,
         formattedMessage: String,
+        imageCard: CoordinateImageCard? = null,
     ): HttpDispatchResult {
         val url = config.webhookUrl.trim()
         if (!url.startsWith("https://") && !isLocalTestUrl(url)) {
             return HttpDispatchResult(false, null, "Discord webhook must use HTTPS", retryable = false)
         }
+
+        val cardinalSummary =
+            "${CoordinateTextFormatter.formatCardinalLatitude(sample.latitude)} • " +
+                CoordinateTextFormatter.formatCardinalLongitude(sample.longitude)
+
+        val embed = buildJsonObject {
+            put("title", config.embedTitle.ifBlank { "GeoPulse Location Update" })
+            put("url", sample.googleMapsUrl)
+            put("description", "$cardinalSummary\n[Open in Google Maps](${sample.googleMapsUrl})")
+            put("color", 0x00B4D8)
+            put("timestamp", Instant.ofEpochMilli(sample.timestampMillis).toString())
+            put(
+                "fields",
+                buildJsonArray {
+                    add(
+                        field(
+                            "Coordinates",
+                            "`${"%.6f".format(Locale.US, sample.latitude)}, ${"%.6f".format(Locale.US, sample.longitude)}`",
+                            true,
+                        ),
+                    )
+                    add(field("Accuracy", "±${"%.1f".format(Locale.US, sample.accuracyMeters)} m", true))
+                    add(field("Speed", "${"%.1f".format(Locale.US, sample.speedKmh)} km/h", true))
+                    add(field("Altitude", sample.altitudeMeters?.let { "${"%.1f".format(Locale.US, it)} m" } ?: "N/A", true))
+                    sample.bearingDegrees?.let { bearing ->
+                        add(field("Heading", "${bearing.toInt()}°", true))
+                    }
+                    sample.batteryPercent?.let { battery ->
+                        add(field("Battery", "$battery%", true))
+                    }
+                    add(field("Mode", mode.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }, true))
+                },
+            )
+            if (imageCard != null) {
+                put(
+                    "image",
+                    buildJsonObject {
+                        put("url", "attachment://${imageCard.fileName}")
+                    },
+                )
+            }
+            put(
+                "footer",
+                buildJsonObject {
+                    put("text", "GeoPulse • Privacy-first GPS telemetry")
+                },
+            )
+        }
+
         val payload = buildJsonObject {
             if (config.username.isNotBlank()) put("username", config.username.trim())
             put("content", formattedMessage)
             put(
                 "embeds",
                 buildJsonArray {
-                    add(
-                        buildJsonObject {
-                            put("title", config.embedTitle.ifBlank { "GeoPulse Location Update" })
-                            put("url", sample.googleMapsUrl)
-                            put("color", 0x00B4D8)
-                            put("timestamp", Instant.ofEpochMilli(sample.timestampMillis).toString())
-                            put(
-                                "fields",
-                                buildJsonArray {
-                                    add(field("Coordinates", "${"%.6f".format(Locale.US, sample.latitude)}, ${"%.6f".format(Locale.US, sample.longitude)}", true))
-                                    add(field("Accuracy", "${"%.1f".format(Locale.US, sample.accuracyMeters)} m", true))
-                                    add(field("Speed", "${"%.1f".format(Locale.US, sample.speedKmh)} km/h", true))
-                                    add(field("Altitude", sample.altitudeMeters?.let { "${"%.1f".format(Locale.US, it)} m" } ?: "N/A", true))
-                                    add(field("Mode", mode.name.lowercase().replace('_', ' '), true))
-                                    add(field("Maps", "[Open in Google Maps](${sample.googleMapsUrl})", true))
-                                },
-                            )
-                        },
-                    )
+                    add(embed)
                 },
             )
         }
-        return executePost(url, json.encodeToString(JsonObject.serializer(), payload))
+
+        val jsonText = json.encodeToString(JsonObject.serializer(), payload)
+        return if (imageCard != null) {
+            val multipart = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("payload_json", jsonText)
+                .addFormDataPart(
+                    "files[0]",
+                    imageCard.fileName,
+                    imageCard.pngBytes.toRequestBody(pngMediaType),
+                )
+                .build()
+            executePostRequest(
+                url = url,
+                body = multipart,
+                successLabel = "Discord embed with coordinate card delivered",
+            )
+        } else {
+            executePost(url, jsonText)
+        }
     }
 
     suspend fun sendSlack(
         config: DestinationConfig.Slack,
         sample: LocationSample,
         formattedMessage: String,
+        useRichBlockLayout: Boolean = true,
     ): HttpDispatchResult {
         val url = config.webhookUrl.trim()
         if (!url.startsWith("https://") && !isLocalTestUrl(url)) {
             return HttpDispatchResult(false, null, "Slack webhook must use HTTPS", retryable = false)
         }
-        val payload = buildJsonObject {
-            put("text", "$formattedMessage\n<${sample.googleMapsUrl}|Open in Google Maps>")
-            if (config.channelLabel.isNotBlank()) {
-                put("username", config.channelLabel.trim())
+
+        val payload = if (useRichBlockLayout) {
+            val coordsText = "`${"%.6f".format(Locale.US, sample.latitude)}, ${"%.6f".format(Locale.US, sample.longitude)}`"
+            val accText = "±${"%.1f".format(Locale.US, sample.accuracyMeters)} m"
+            val speedText = "${"%.1f".format(Locale.US, sample.speedKmh)} km/h"
+            val altText = sample.altitudeMeters?.let { "${"%.1f".format(Locale.US, it)} m" } ?: "N/A"
+            val timeText = TemplateFormatter.formatTimestamp(sample.timestampMillis)
+
+            buildJsonObject {
+                put("text", "$formattedMessage\n<${sample.googleMapsUrl}|Open in Google Maps>")
+                if (config.channelLabel.isNotBlank()) {
+                    put("username", config.channelLabel.trim())
+                }
+                put(
+                    "blocks",
+                    buildJsonArray {
+                        add(
+                            buildJsonObject {
+                                put("type", "header")
+                                put(
+                                    "text",
+                                    buildJsonObject {
+                                        put("type", "plain_text")
+                                        put("text", "GeoPulse Location Update")
+                                        put("emoji", false)
+                                    },
+                                )
+                            },
+                        )
+                        add(
+                            buildJsonObject {
+                                put("type", "section")
+                                put(
+                                    "fields",
+                                    buildJsonArray {
+                                        add(slackMrkdwn("*Coordinates*\n$coordsText"))
+                                        add(slackMrkdwn("*Accuracy*\n$accText"))
+                                        add(slackMrkdwn("*Speed*\n$speedText"))
+                                        add(slackMrkdwn("*Altitude*\n$altText"))
+                                    },
+                                )
+                            },
+                        )
+                        add(
+                            buildJsonObject {
+                                put("type", "section")
+                                put("text", slackMrkdwn(formattedMessage))
+                            },
+                        )
+                        add(
+                            buildJsonObject {
+                                put("type", "context")
+                                put(
+                                    "elements",
+                                    buildJsonArray {
+                                        add(slackMrkdwn("Captured $timeText • Provider ${sample.provider}"))
+                                    },
+                                )
+                            },
+                        )
+                        add(
+                            buildJsonObject {
+                                put("type", "actions")
+                                put(
+                                    "elements",
+                                    buildJsonArray {
+                                        add(
+                                            buildJsonObject {
+                                                put("type", "button")
+                                                put(
+                                                    "text",
+                                                    buildJsonObject {
+                                                        put("type", "plain_text")
+                                                        put("text", "Open in Google Maps")
+                                                        put("emoji", false)
+                                                    },
+                                                )
+                                                put("url", sample.googleMapsUrl)
+                                                put("style", "primary")
+                                            },
+                                        )
+                                    },
+                                )
+                            },
+                        )
+                    },
+                )
+            }
+        } else {
+            buildJsonObject {
+                put("text", "$formattedMessage\n<${sample.googleMapsUrl}|Open in Google Maps>")
+                if (config.channelLabel.isNotBlank()) {
+                    put("username", config.channelLabel.trim())
+                }
             }
         }
         return executePost(url, json.encodeToString(JsonObject.serializer(), payload))
@@ -182,6 +385,7 @@ class HttpDestinationClients(
         sample: LocationSample,
         mode: TriggerMode,
         formattedMessage: String,
+        imageCard: CoordinateImageCard? = null,
     ): HttpDispatchResult {
         val url = config.url.trim()
         if (!url.startsWith("https://") && !isLocalTestUrl(url)) {
@@ -209,6 +413,11 @@ class HttpDestinationClients(
             timestampMillis = sample.timestampMillis,
             timestampIso = Instant.ofEpochMilli(sample.timestampMillis).toString(),
             googleMapsUrl = sample.googleMapsUrl,
+            coordinateImageBase64 = imageCard?.let { Base64.getEncoder().encodeToString(it.pngBytes) },
+            coordinateImageMimeType = imageCard?.let { "image/png" },
+            coordinateImageFilename = imageCard?.fileName,
+            coordinateImageWidth = imageCard?.width,
+            coordinateImageHeight = imageCard?.height,
         )
         return executePost(url, json.encodeToString(payload), headers)
     }
@@ -217,19 +426,30 @@ class HttpDestinationClients(
         url: String,
         jsonBody: String,
         headers: Map<String, String> = emptyMap(),
+    ): HttpDispatchResult = executePostRequest(
+        url = url,
+        body = jsonBody.toRequestBody(jsonMediaType),
+        headers = headers,
+    )
+
+    private suspend fun executePostRequest(
+        url: String,
+        body: RequestBody,
+        headers: Map<String, String> = emptyMap(),
+        successLabel: String? = null,
     ): HttpDispatchResult {
         return try {
             val response = api.postJson(
                 url = url,
                 headers = headers,
-                body = jsonBody.toRequestBody(jsonMediaType),
+                body = body,
             )
             val code = response.code()
             if (response.isSuccessful) {
                 HttpDispatchResult(
                     success = true,
                     httpCode = code,
-                    message = "Delivered (HTTP $code)",
+                    message = if (successLabel != null) "$successLabel (HTTP $code)" else "Delivered (HTTP $code)",
                     retryable = false,
                 )
             } else {
@@ -255,6 +475,11 @@ class HttpDestinationClients(
         put("name", name)
         put("value", value)
         put("inline", inline)
+    }
+
+    private fun slackMrkdwn(text: String): JsonObject = buildJsonObject {
+        put("type", "mrkdwn")
+        put("text", text)
     }
 
     private fun isLocalTestUrl(url: String): Boolean =

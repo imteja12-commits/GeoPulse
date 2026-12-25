@@ -2,6 +2,8 @@ package dev.geopulse.app.ui.screens.integrations
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.IconButton
@@ -39,6 +42,7 @@ import dev.geopulse.app.ui.components.GeoConfirmDialog
 import dev.geopulse.app.ui.components.GeoEmptyStateView
 import dev.geopulse.app.ui.components.GeoIcons
 import dev.geopulse.app.ui.components.GeoOutlinedButton
+import dev.geopulse.app.ui.components.GeoResponsiveContainer
 import dev.geopulse.app.ui.components.GeoStatusBadge
 import dev.geopulse.app.ui.components.GeoTonalButton
 import dev.geopulse.app.ui.components.GeoVectorIcon
@@ -90,11 +94,11 @@ fun IntegrationsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = GeoSpacing.md, vertical = GeoSpacing.sm),
-                verticalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+                    .padding(horizontal = GeoSpacing.screenHorizontal, vertical = GeoSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
             ) {
                 Text(
-                    text = "Add Destination Integration",
+                    text = "Add Integration",
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
@@ -115,19 +119,21 @@ fun IntegrationsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             DestinationIconBadge(type = type)
-                            Spacer(modifier = Modifier.width(GeoSpacing.sm))
+                            Spacer(modifier = Modifier.width(GeoSpacing.md))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = type.displayName,
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = type.shortDescription,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                            Spacer(modifier = Modifier.width(GeoSpacing.xs))
                             GeoVectorIcon(
                                 resId = GeoIcons.ChevronRight,
                                 contentDescription = null,
@@ -172,58 +178,61 @@ fun IntegrationsContent(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAddIntegration,
+                shape = CircleShape,
                 icon = { GeoVectorIcon(resId = GeoIcons.Plus, contentDescription = null, size = 18.dp) },
                 text = { Text("Add Integration") },
             )
         },
     ) { innerPadding ->
-        if (uiState.destinations.isEmpty()) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(GeoSpacing.md),
-            ) {
-                item {
-                    GeoEmptyStateView(
-                        iconRes = GeoIcons.Integrations,
-                        title = "No destinations configured",
-                        description = "Connect Telegram, Discord, Slack, HTTPS Webhooks, Email SMTP, or MQTT brokers to receive your location updates.",
-                        actionText = "Add First Integration",
-                        actionIconRes = GeoIcons.Plus,
-                        onAction = onAddIntegration,
-                    )
+        GeoResponsiveContainer(modifier = Modifier.padding(innerPadding)) { responsiveModifier ->
+            if (uiState.destinations.isEmpty()) {
+                LazyColumn(
+                    modifier = responsiveModifier,
+                    contentPadding = PaddingValues(
+                        horizontal = GeoSpacing.screenHorizontal,
+                        vertical = GeoSpacing.screenVertical,
+                    ),
+                ) {
+                    item {
+                        GeoEmptyStateView(
+                            iconRes = GeoIcons.Integrations,
+                            title = "No destinations configured",
+                            description = "Connect Telegram, Discord, Slack, HTTPS Webhooks, Email SMTP, or MQTT brokers to receive your location updates.",
+                            actionText = "Add First Integration",
+                            actionIconRes = GeoIcons.Plus,
+                            onAction = onAddIntegration,
+                        )
+                    }
                 }
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(
-                    start = GeoSpacing.md,
-                    end = GeoSpacing.md,
-                    top = GeoSpacing.md,
-                    bottom = 96.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
-            ) {
-                items(uiState.destinations, key = { it.id }) { destination ->
-                    val isTesting = destination.id in uiState.testingIds
-                    DestinationCard(
-                        destination = destination,
-                        isTesting = isTesting,
-                        onToggle = { onToggleDestination(destination.id, it) },
-                        onEdit = { onEditDestination(destination) },
-                        onTest = { onTestDestination(destination) },
-                        onDelete = { onDeleteDestination(destination) },
-                    )
+            } else {
+                LazyColumn(
+                    modifier = responsiveModifier,
+                    contentPadding = PaddingValues(
+                        start = GeoSpacing.screenHorizontal,
+                        end = GeoSpacing.screenHorizontal,
+                        top = GeoSpacing.screenVertical,
+                        bottom = GeoSpacing.fabBottomInset,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(GeoSpacing.md),
+                ) {
+                    items(uiState.destinations, key = { it.id }) { destination ->
+                        val isTesting = destination.id in uiState.testingIds
+                        DestinationCard(
+                            destination = destination,
+                            isTesting = isTesting,
+                            onToggle = { onToggleDestination(destination.id, it) },
+                            onEdit = { onEditDestination(destination) },
+                            onTest = { onTestDestination(destination) },
+                            onDelete = { onDeleteDestination(destination) },
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DestinationCard(
     destination: Destination,
@@ -244,13 +253,14 @@ private fun DestinationCard(
                 modifier = Modifier.weight(1f),
             ) {
                 DestinationIconBadge(type = destination.type)
-                Spacer(modifier = Modifier.width(GeoSpacing.sm))
+                Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = destination.name,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = destination.config.maskedEndpoint(),
                         style = GeoPulseTheme.telemetryTypography.codeSmall,
@@ -258,18 +268,19 @@ private fun DestinationCard(
                     )
                 }
             }
+            Spacer(modifier = Modifier.width(GeoSpacing.sm))
             Switch(
                 checked = destination.enabled,
                 onCheckedChange = onToggle,
             )
         }
 
-        Spacer(modifier = Modifier.height(GeoSpacing.xs))
+        Spacer(modifier = Modifier.height(GeoSpacing.sm))
 
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
         ) {
             when (destination.lastTestSuccess) {
                 true -> GeoStatusBadge(
@@ -287,24 +298,31 @@ private fun DestinationCard(
                     tone = StatusTone.NEUTRAL,
                 )
             }
+            if (destination.effectiveIncludeCoordinateImage) {
+                GeoStatusBadge(
+                    label = "Card image",
+                    tone = StatusTone.INFO,
+                    iconRes = GeoIcons.Image,
+                )
+            }
             if (destination.minDistanceMeters > 0f || destination.minSpeedKmh > 0f) {
                 GeoStatusBadge(
                     label = "Filtered",
-                    tone = StatusTone.INFO,
+                    tone = StatusTone.NEUTRAL,
                     iconRes = GeoIcons.Filter,
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(GeoSpacing.sm))
+        Spacer(modifier = Modifier.height(GeoSpacing.md))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GeoTonalButton(
-                text = "Configure",
+                text = "Edit",
                 onClick = onEdit,
                 iconRes = GeoIcons.Edit,
                 modifier = Modifier.weight(1f),
@@ -320,7 +338,7 @@ private fun DestinationCard(
                 GeoVectorIcon(
                     resId = GeoIcons.Delete,
                     contentDescription = "Delete ${destination.name}",
-                    size = 18.dp,
+                    size = 20.dp,
                     tint = MaterialTheme.colorScheme.error,
                 )
             }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -44,6 +45,7 @@ import dev.geopulse.app.ui.components.GeoConfirmDialog
 import dev.geopulse.app.ui.components.GeoIcons
 import dev.geopulse.app.ui.components.GeoOutlinedButton
 import dev.geopulse.app.ui.components.GeoPrimaryButton
+import dev.geopulse.app.ui.components.GeoResponsiveContainer
 import dev.geopulse.app.ui.components.GeoStatusBadge
 import dev.geopulse.app.ui.components.GeoTonalButton
 import dev.geopulse.app.ui.components.GeoVectorIcon
@@ -146,172 +148,215 @@ fun OnboardingContent(
     val semantic = GeoPulseTheme.semanticColors
 
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = GeoSpacing.md, vertical = GeoSpacing.lg),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
+        GeoResponsiveContainer(modifier = Modifier.padding(innerPadding)) { responsiveModifier ->
+            Column(
+                modifier = responsiveModifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = GeoSpacing.screenHorizontal, vertical = GeoSpacing.lg),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                GeoVectorIcon(
-                    resId = GeoIcons.Location,
-                    contentDescription = "GeoPulse location pin",
-                    size = 36.dp,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(GeoSpacing.md))
-
-            Text(
-                text = "GeoPulse needs your location",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(GeoSpacing.xs))
-
-            Text(
-                text = "User-controlled, privacy-first telemetry. GeoPulse never tracks silently and never sends your coordinates unless you explicitly start tracking.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(GeoSpacing.lg))
-
-            // Prominent disclosure card (Google Play location policy)
-            GeoCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    GeoVectorIcon(
-                        resId = GeoIcons.Privacy,
-                        contentDescription = null,
-                        size = 20.dp,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(modifier = Modifier.width(GeoSpacing.xs))
-                    Text(
-                        text = "How GeoPulse uses location",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
                 Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                Text(
-                    text = "• One-time requests fetch GPS on demand and transmit coordinates only to your enabled destinations (Telegram, Discord, Slack, Webhooks, SMTP, or MQTT).\n" +
-                        "• Periodic tracking runs inside a visible foreground service with an ongoing notification and Stop button — including when the app is closed or not in use only if you grant background location and explicitly start tracking.\n" +
-                        "• Device battery percentage is excluded by default and only read or sent if you opt in under Settings. Credentials stay encrypted locally with Android Keystore and Google Tink.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
 
-            Spacer(modifier = Modifier.height(GeoSpacing.md))
-
-            // Runtime permission checklist
-            GeoCard {
-                PermissionRequirementRow(
-                    title = "Precise Location (Fine GPS)",
-                    subtitle = "Required for one-time fixes and live map tracking",
-                    granted = snapshot.hasFineLocation,
-                    partialGranted = !snapshot.hasFineLocation && snapshot.hasCoarseLocation,
-                    iconRes = GeoIcons.Crosshair,
-                )
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
-                    PermissionRequirementRow(
-                        title = "Tracking Notification",
-                        subtitle = "Shows ongoing tracking indicator and quick Stop action",
-                        granted = snapshot.hasPostNotifications,
-                        partialGranted = false,
-                        iconRes = GeoIcons.Notifications,
-                        actionLabel = if (!snapshot.hasPostNotifications && snapshot.hasForegroundLocation) "Allow" else null,
-                        onAction = onGrantNotifications,
+                Box(
+                    modifier = Modifier
+                        .size(76.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    GeoVectorIcon(
+                        resId = GeoIcons.Location,
+                        contentDescription = "GeoPulse location pin",
+                        size = 36.dp,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
+
+                Spacer(modifier = Modifier.height(GeoSpacing.lg))
+
+                Text(
+                    text = "GeoPulse needs your location",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                )
 
                 Spacer(modifier = Modifier.height(GeoSpacing.sm))
-                PermissionRequirementRow(
-                    title = "Background Location (Optional)",
-                    subtitle = "Needed only if you run periodic schedules with the screen off",
-                    granted = snapshot.hasBackgroundLocation,
-                    partialGranted = false,
-                    iconRes = GeoIcons.Clock,
-                    actionLabel = if (!snapshot.hasBackgroundLocation && snapshot.hasForegroundLocation) "Enable" else null,
-                    onAction = onGrantBackground,
-                )
-            }
 
-            if (deniedBanner && !snapshot.hasForegroundLocation) {
-                Spacer(modifier = Modifier.height(GeoSpacing.md))
-                GeoCard(
-                    containerColor = semantic.dangerContainer,
-                    borderColor = semantic.danger.copy(alpha = 0.4f),
-                ) {
+                Text(
+                    text = "User-controlled, privacy-first telemetry. GeoPulse never tracks silently and never sends your coordinates unless you explicitly start tracking.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+
+                Spacer(modifier = Modifier.height(GeoSpacing.lg))
+
+                // Prominent disclosure card (Google Play location policy)
+                GeoCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         GeoVectorIcon(
-                            resId = GeoIcons.Warning,
+                            resId = GeoIcons.Privacy,
                             contentDescription = null,
                             size = 20.dp,
-                            tint = semantic.onDangerContainer,
+                            tint = MaterialTheme.colorScheme.primary,
                         )
-                        Spacer(modifier = Modifier.width(GeoSpacing.xs))
+                        Spacer(modifier = Modifier.width(GeoSpacing.sm))
                         Text(
-                            text = "Location access was denied",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = semantic.onDangerContainer,
+                            text = "How GeoPulse uses location",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Spacer(modifier = Modifier.height(GeoSpacing.xxs))
-                    Text(
-                        text = "To track your GPS coordinates, open Android App Settings > Permissions > Location and select \"Allow only while using the app\" or \"Allow all the time\".",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = semantic.onDangerContainer,
+                    Spacer(modifier = Modifier.height(GeoSpacing.md))
+                    DisclosureBulletRow(
+                        iconRes = GeoIcons.Target,
+                        text = "One-time requests fetch GPS on demand and transmit coordinates only to your enabled destinations (Telegram, Discord, Slack, Webhooks, SMTP, or MQTT).",
+                    )
+                    Spacer(modifier = Modifier.height(GeoSpacing.md))
+                    DisclosureBulletRow(
+                        iconRes = GeoIcons.Clock,
+                        text = "Periodic tracking runs inside a visible foreground service with an ongoing notification and Stop button — including when the app is closed or not in use only if you grant background location and explicitly start tracking.",
+                    )
+                    Spacer(modifier = Modifier.height(GeoSpacing.md))
+                    DisclosureBulletRow(
+                        iconRes = GeoIcons.Security,
+                        text = "Device battery percentage is excluded by default and only read or sent if you opt in under Settings. Credentials stay encrypted locally with Android Keystore and Google Tink.",
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(GeoSpacing.lg))
+
+                // Runtime permission checklist
+                GeoCard {
+                    PermissionRequirementRow(
+                        title = "Precise Location (Fine GPS)",
+                        subtitle = "Required for one-time fixes and live map tracking",
+                        granted = snapshot.hasFineLocation,
+                        partialGranted = !snapshot.hasFineLocation && snapshot.hasCoarseLocation,
+                        iconRes = GeoIcons.Crosshair,
+                    )
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = GeoSpacing.sm),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        )
+                        PermissionRequirementRow(
+                            title = "Tracking Notification",
+                            subtitle = "Shows ongoing tracking indicator and quick Stop action",
+                            granted = snapshot.hasPostNotifications,
+                            partialGranted = false,
+                            iconRes = GeoIcons.Notifications,
+                            actionLabel = if (!snapshot.hasPostNotifications && snapshot.hasForegroundLocation) "Allow" else null,
+                            onAction = onGrantNotifications,
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = GeoSpacing.sm),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    )
+                    PermissionRequirementRow(
+                        title = "Background Location (Optional)",
+                        subtitle = "Needed only for periodic schedules when app is closed",
+                        granted = snapshot.hasBackgroundLocation,
+                        partialGranted = false,
+                        iconRes = GeoIcons.Clock,
+                        actionLabel = if (!snapshot.hasBackgroundLocation && snapshot.hasForegroundLocation) "Enable" else null,
+                        onAction = onGrantBackground,
+                    )
+                }
+
+                if (deniedBanner && !snapshot.hasForegroundLocation) {
+                    Spacer(modifier = Modifier.height(GeoSpacing.lg))
+                    GeoCard(
+                        containerColor = semantic.dangerContainer,
+                        borderColor = semantic.danger.copy(alpha = 0.4f),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            GeoVectorIcon(
+                                resId = GeoIcons.Warning,
+                                contentDescription = null,
+                                size = 20.dp,
+                                tint = semantic.onDangerContainer,
+                            )
+                            Spacer(modifier = Modifier.width(GeoSpacing.sm))
+                            Text(
+                                text = "Location access was denied",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = semantic.onDangerContainer,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(GeoSpacing.xs))
+                        Text(
+                            text = "To track your GPS coordinates, open Android App Settings > Permissions > Location and select \"Allow only while using the app\" or \"Allow all the time\".",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = semantic.onDangerContainer,
+                        )
+                        Spacer(modifier = Modifier.height(GeoSpacing.md))
+                        GeoOutlinedButton(
+                            text = "Open App Settings",
+                            onClick = onOpenSettings,
+                            iconRes = GeoIcons.ExternalLink,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(GeoSpacing.lg))
+
+                if (!snapshot.hasForegroundLocation) {
+                    GeoPrimaryButton(
+                        text = "Grant Location Permission",
+                        onClick = onGrantLocation,
+                        iconRes = GeoIcons.Location,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(modifier = Modifier.height(GeoSpacing.sm))
                     GeoOutlinedButton(
-                        text = "Open App Settings",
-                        onClick = onOpenSettings,
-                        iconRes = GeoIcons.ExternalLink,
+                        text = "Explore App Without Permission",
+                        onClick = onContinue,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    GeoPrimaryButton(
+                        text = "Continue to Dashboard",
+                        onClick = onContinue,
+                        iconRes = GeoIcons.Check,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-            }
 
-            Spacer(modifier = Modifier.height(GeoSpacing.lg))
-
-            if (!snapshot.hasForegroundLocation) {
-                GeoPrimaryButton(
-                    text = "Grant Location Permission",
-                    onClick = onGrantLocation,
-                    iconRes = GeoIcons.Location,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                GeoOutlinedButton(
-                    text = "Explore App Without Permission",
-                    onClick = onContinue,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                GeoPrimaryButton(
-                    text = "Continue to Dashboard",
-                    onClick = onContinue,
-                    iconRes = GeoIcons.Check,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Spacer(modifier = Modifier.height(GeoSpacing.md))
             }
         }
+    }
+}
+
+@Composable
+private fun DisclosureBulletRow(
+    iconRes: Int,
+    text: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+    ) {
+        GeoVectorIcon(
+            resId = iconRes,
+            contentDescription = null,
+            size = 18.dp,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        Spacer(modifier = Modifier.width(GeoSpacing.sm))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -326,7 +371,9 @@ private fun PermissionRequirementRow(
     onAction: (() -> Unit)? = null,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -340,13 +387,14 @@ private fun PermissionRequirementRow(
                 size = 20.dp,
                 tint = MaterialTheme.colorScheme.primary,
             )
-            Spacer(modifier = Modifier.width(GeoSpacing.sm))
+            Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
@@ -354,7 +402,7 @@ private fun PermissionRequirementRow(
                 )
             }
         }
-        Spacer(modifier = Modifier.width(GeoSpacing.xs))
+        Spacer(modifier = Modifier.width(GeoSpacing.sm))
         when {
             granted -> GeoStatusBadge(
                 label = "Granted",

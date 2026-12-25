@@ -23,6 +23,7 @@ import dev.geopulse.app.data.db.LocationEventDao
 import dev.geopulse.app.data.db.ScheduleDao
 import dev.geopulse.app.data.location.DefaultTrackingController
 import dev.geopulse.app.data.location.FusedLocationClientImpl
+import dev.geopulse.app.data.media.AndroidCoordinateCardRenderer
 import dev.geopulse.app.data.network.DestinationHttpApi
 import dev.geopulse.app.data.network.ExponentialBackoffDelayStrategy
 import dev.geopulse.app.data.network.RetryDelayStrategy
@@ -31,6 +32,7 @@ import dev.geopulse.app.data.repository.DefaultDestinationRepository
 import dev.geopulse.app.data.repository.DefaultDiagnosticsRepository
 import dev.geopulse.app.data.repository.DefaultLocationHistoryRepository
 import dev.geopulse.app.data.repository.DefaultSettingsRepository
+import dev.geopulse.app.domain.location.CoordinateCardRenderer
 import dev.geopulse.app.domain.location.LocationClient
 import dev.geopulse.app.domain.location.TrackingController
 import dev.geopulse.app.domain.repository.DestinationRepository
@@ -152,4 +154,8 @@ abstract class BindingsModule {
     @Binds
     @Singleton
     abstract fun bindTrackingController(impl: DefaultTrackingController): TrackingController
+
+    @Binds
+    @Singleton
+    abstract fun bindCoordinateCardRenderer(impl: AndroidCoordinateCardRenderer): CoordinateCardRenderer
 }

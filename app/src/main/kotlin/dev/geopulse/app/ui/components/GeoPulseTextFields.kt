@@ -58,7 +58,7 @@ fun GeoOutlinedTextField(
         minLines = minLines,
         maxLines = maxLines,
         isError = isError,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         label = { Text(text = label) },
         placeholder = if (placeholder.isNotBlank()) {
             { Text(text = placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) }

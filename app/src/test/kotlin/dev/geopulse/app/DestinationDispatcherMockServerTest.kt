@@ -10,6 +10,7 @@ import dev.geopulse.app.domain.model.Destination
 import dev.geopulse.app.domain.model.DestinationConfig
 import dev.geopulse.app.domain.model.DestinationType
 import dev.geopulse.app.domain.model.TriggerMode
+import dev.geopulse.app.fakes.FakeCoordinateCardRenderer
 import dev.geopulse.app.fakes.InMemoryDestinationRepository
 import dev.geopulse.app.fakes.InMemoryDiagnosticsRepository
 import dev.geopulse.app.fakes.InMemoryHistoryRepository
@@ -38,6 +39,7 @@ class DestinationDispatcherMockServerTest {
     private lateinit var historyRepo: InMemoryHistoryRepository
     private lateinit var diagnosticsRepo: InMemoryDiagnosticsRepository
     private lateinit var retryDelay: InstantRetryDelayStrategy
+    private lateinit var cardRenderer: FakeCoordinateCardRenderer
     private lateinit var dispatcher: DefaultDestinationDispatcher
 
     @Before
@@ -56,6 +58,7 @@ class DestinationDispatcherMockServerTest {
         historyRepo = InMemoryHistoryRepository()
         diagnosticsRepo = InMemoryDiagnosticsRepository()
         retryDelay = InstantRetryDelayStrategy()
+        cardRenderer = FakeCoordinateCardRenderer()
 
         dispatcher = DefaultDestinationDispatcher(
             destinationRepository = destinationRepo,
@@ -66,6 +69,7 @@ class DestinationDispatcherMockServerTest {
             mqttPublisher = MqttPublisher(),
             emailSmtpSender = EmailSmtpSender(),
             retryDelayStrategy = retryDelay,
+            coordinateCardRenderer = cardRenderer,
         )
     }
 
@@ -75,15 +79,16 @@ class DestinationDispatcherMockServerTest {
     }
 
     @Test
-    fun telegramDelivery_postsMessageAndLocationPin() = runTest {
+    fun telegramDelivery_textMode_postsMessageAndLocationPin() = runTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ok":true}"""))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ok":true}"""))
 
         destinationRepo.upsertDestination(
             Destination(
                 id = "tg1",
-                name = "Telegram Alert",
+                name = "Telegram Text Alert",
                 type = DestinationType.TELEGRAM,
+                includeCoordinateImage = false,
                 config = DestinationConfig.Telegram(
                     botToken = "123456:ABC_TEST_TOKEN",
                     chatId = "-10042",
@@ -101,10 +106,99 @@ class DestinationDispatcherMockServerTest {
         assertTrue(req1.path!!.endsWith("/bot123456:ABC_TEST_TOKEN/sendMessage"))
         assertTrue(req2.path!!.endsWith("/bot123456:ABC_TEST_TOKEN/sendLocation"))
         assertTrue(req2.body.readUtf8().contains("37.422094"))
+        assertEquals(0L, cardRenderer.renderCount.get())
     }
 
     @Test
-    fun genericWebhook_retriesWithExponentialBackoffOn5xxThenSucceeds() = runTest {
+    fun telegramDelivery_withCoordinateCard_postsSendPhotoMultipartAndPin() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ok":true}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ok":true}"""))
+
+        destinationRepo.upsertDestination(
+            Destination(
+                id = "tg_img",
+                name = "Telegram Card",
+                type = DestinationType.TELEGRAM,
+                includeCoordinateImage = true,
+                config = DestinationConfig.Telegram(
+                    botToken = "123456:ABC_TEST_TOKEN",
+                    chatId = "-10042",
+                    sendNativeLocationPin = true,
+                ),
+            ),
+        )
+
+        val summary = dispatcher.dispatchSample(sampleGps(), TriggerMode.ONE_TIME)
+        assertEquals(1, summary.deliveredCount)
+
+        val req1 = server.takeRequest()
+        val req2 = server.takeRequest()
+        assertTrue(req1.path!!.endsWith("/bot123456:ABC_TEST_TOKEN/sendPhoto"))
+        assertTrue(req1.getHeader("Content-Type")!!.contains("multipart/form-data"))
+        val multipartBody = req1.body.readUtf8()
+        assertTrue(multipartBody.contains("geopulse-coordinates.png"))
+        assertTrue(multipartBody.contains("inline_keyboard"))
+        assertTrue(req2.path!!.endsWith("/bot123456:ABC_TEST_TOKEN/sendLocation"))
+        assertEquals(1L, cardRenderer.renderCount.get())
+    }
+
+    @Test
+    fun discordDelivery_attachesMultipartCoordinateImageInsideEmbed() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"id":"msg1"}"""))
+
+        destinationRepo.upsertDestination(
+            Destination(
+                id = "dc1",
+                name = "Team Discord",
+                type = DestinationType.DISCORD,
+                includeCoordinateImage = true,
+                config = DestinationConfig.Discord(
+                    webhookUrl = server.url("/api/webhooks/1/abc").toString(),
+                    username = "GeoPulse Bot",
+                    embedTitle = "Field Ping",
+                ),
+            ),
+        )
+
+        val summary = dispatcher.dispatchSample(sampleGps(), TriggerMode.ONE_TIME)
+        assertEquals(1, summary.deliveredCount)
+
+        val req = server.takeRequest()
+        assertTrue(req.getHeader("Content-Type")!!.contains("multipart/form-data"))
+        val body = req.body.readUtf8()
+        assertTrue(body.contains("attachment://geopulse-coordinates.png"))
+        assertTrue(body.contains("Field Ping"))
+        assertTrue(body.contains("files[0]"))
+    }
+
+    @Test
+    fun slackDelivery_sendsRichBlockKitPayload() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("ok"))
+
+        destinationRepo.upsertDestination(
+            Destination(
+                id = "sl1",
+                name = "Safety Slack",
+                type = DestinationType.SLACK,
+                includeCoordinateImage = true,
+                config = DestinationConfig.Slack(
+                    webhookUrl = server.url("/services/T0/B0/X").toString(),
+                ),
+            ),
+        )
+
+        val summary = dispatcher.dispatchSample(sampleGps(), TriggerMode.ONE_TIME)
+        assertEquals(1, summary.deliveredCount)
+
+        val req = server.takeRequest()
+        val body = req.body.readUtf8()
+        assertTrue(body.contains("\"blocks\""))
+        assertTrue(body.contains("Open in Google Maps"))
+        assertTrue(body.contains("37.422094, -122.083922"))
+    }
+
+    @Test
+    fun genericWebhook_includesOptionalBase64ImageAndRetriesWithBackoff() = runTest {
         server.enqueue(MockResponse().setResponseCode(500))
         server.enqueue(MockResponse().setResponseCode(503))
         server.enqueue(MockResponse().setResponseCode(204))
@@ -114,6 +208,7 @@ class DestinationDispatcherMockServerTest {
                 id = "wh1",
                 name = "Telemetry API",
                 type = DestinationType.WEBHOOK,
+                includeCoordinateImage = true,
                 config = DestinationConfig.GenericWebhook(
                     url = server.url("/ingest").toString(),
                     bearerToken = "secret_tok",
@@ -130,6 +225,9 @@ class DestinationDispatcherMockServerTest {
         val req = server.takeRequest()
         assertEquals("Bearer secret_tok", req.getHeader("Authorization"))
         assertEquals("pixel-test", req.getHeader("X-Device"))
+        val body = req.body.readUtf8()
+        assertTrue(body.contains("coordinateImageBase64"))
+        assertTrue(body.contains("geopulse-coordinates.png"))
 
         val history = historyRepo.eventsWithDeliveries.first()
         assertEquals(DeliveryStatus.SUCCESS, history.first().deliveries.first().status)

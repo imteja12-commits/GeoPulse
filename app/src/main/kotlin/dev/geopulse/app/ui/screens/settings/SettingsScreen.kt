@@ -5,13 +5,13 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -57,6 +58,7 @@ import dev.geopulse.app.ui.components.GeoDestructiveButton
 import dev.geopulse.app.ui.components.GeoEmptyStateView
 import dev.geopulse.app.ui.components.GeoIcons
 import dev.geopulse.app.ui.components.GeoOutlinedButton
+import dev.geopulse.app.ui.components.GeoResponsiveContainer
 import dev.geopulse.app.ui.components.GeoSectionHeader
 import dev.geopulse.app.ui.components.GeoStatusBadge
 import dev.geopulse.app.ui.components.GeoSwitchRow
@@ -108,154 +110,178 @@ fun SettingsHubContent(
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(GeoSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(GeoSpacing.md),
-    ) {
-        item {
-            GeoSectionHeader(title = "Appearance & Theme")
-            Spacer(modifier = Modifier.height(GeoSpacing.xs))
-            GeoCard {
-                Text(
-                    text = "Color Theme",
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    ThemeMode.entries.forEachIndexed { index, mode ->
-                        SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = ThemeMode.entries.size,
-                            ),
-                            selected = uiState.config.themeMode == mode,
-                            onClick = { onThemeModeSelected(mode) },
-                            label = {
-                                Text(
-                                    text = when (mode) {
-                                        ThemeMode.SYSTEM -> "System"
-                                        ThemeMode.LIGHT -> "Light"
-                                        ThemeMode.DARK -> "Dark"
-                                    },
-                                )
-                            },
+    GeoResponsiveContainer(modifier = modifier) { responsiveModifier ->
+        LazyColumn(
+            modifier = responsiveModifier,
+            contentPadding = PaddingValues(
+                horizontal = GeoSpacing.screenHorizontal,
+                vertical = GeoSpacing.screenVertical,
+            ),
+            verticalArrangement = Arrangement.spacedBy(GeoSpacing.sectionGap),
+        ) {
+            item {
+                GeoSectionHeader(title = "Appearance & Theme")
+                Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                GeoCard {
+                    Text(
+                        text = "Color Theme",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        ThemeMode.entries.forEachIndexed { index, mode ->
+                            SegmentedButton(
+                                shape = SegmentedButtonDefaults.itemShape(
+                                    index = index,
+                                    count = ThemeMode.entries.size,
+                                ),
+                                selected = uiState.config.themeMode == mode,
+                                onClick = { onThemeModeSelected(mode) },
+                                label = {
+                                    Text(
+                                        text = when (mode) {
+                                            ThemeMode.SYSTEM -> "System"
+                                            ThemeMode.LIGHT -> "Light"
+                                            ThemeMode.DARK -> "Dark"
+                                        },
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = GeoSpacing.sm),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        )
+                        GeoSwitchRow(
+                            title = "Material You Dynamic Color",
+                            subtitle = "Adapt surfaces to your Android wallpaper palette",
+                            checked = uiState.config.dynamicColor,
+                            onCheckedChange = onDynamicColorChanged,
+                            iconRes = GeoIcons.Sliders,
                         )
                     }
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
+            }
+
+            item {
+                GeoSectionHeader(title = "Tracking & Privacy")
+                Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                GeoCard {
                     GeoSwitchRow(
-                        title = "Material You Dynamic Color",
-                        subtitle = "Adapt surfaces to your Android wallpaper palette",
-                        checked = uiState.config.dynamicColor,
-                        onCheckedChange = onDynamicColorChanged,
-                        iconRes = GeoIcons.Sliders,
+                        title = "High-Accuracy GPS",
+                        subtitle = "Prefer GPS satellite precision over battery-saving fusion",
+                        checked = uiState.config.highAccuracy,
+                        onCheckedChange = onHighAccuracyChanged,
+                        iconRes = GeoIcons.Satellite,
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = GeoSpacing.xs),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    )
+                    GeoSwitchRow(
+                        title = "Include Battery Level in Payloads",
+                        subtitle = "Off by default. Shares device battery percentage with destinations.",
+                        checked = uiState.config.includeBatteryTelemetry,
+                        onCheckedChange = onIncludeBatteryChanged,
+                        iconRes = GeoIcons.Battery,
+                    )
+                }
+                Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                GeoCard(contentPadding = PaddingValues(vertical = GeoSpacing.xs)) {
+                    SettingsNavigationItem(
+                        title = "Schedules & Filters",
+                        subtitle = "Every ${uiState.config.intervalMinutes} min • Movement & speed rules",
+                        iconRes = GeoIcons.Clock,
+                        onClick = onOpenSchedules,
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = GeoSpacing.cardPadding),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    )
+                    SettingsNavigationItem(
+                        title = "Permissions & Privacy",
+                        subtitle = "Runtime permissions, kill switch, and data handling",
+                        iconRes = GeoIcons.Privacy,
+                        onClick = onOpenPrivacy,
                     )
                 }
             }
-        }
 
-        item {
-            GeoSectionHeader(title = "Tracking & Privacy")
-            Spacer(modifier = Modifier.height(GeoSpacing.xs))
-            GeoCard {
-                GeoSwitchRow(
-                    title = "High-Accuracy GPS",
-                    subtitle = "Prefer GPS satellite precision over battery-saving fusion",
-                    checked = uiState.config.highAccuracy,
-                    onCheckedChange = onHighAccuracyChanged,
-                    iconRes = GeoIcons.Satellite,
-                )
-                Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                GeoSwitchRow(
-                    title = "Include Battery Level in Payloads",
-                    subtitle = "Off by default. Shares device battery percentage with destinations.",
-                    checked = uiState.config.includeBatteryTelemetry,
-                    onCheckedChange = onIncludeBatteryChanged,
-                    iconRes = GeoIcons.Battery,
-                )
+            item {
+                GeoSectionHeader(title = "System & Diagnostics")
+                Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                GeoCard(contentPadding = PaddingValues(vertical = GeoSpacing.xs)) {
+                    SettingsNavigationItem(
+                        title = "Diagnostics & Maintenance",
+                        subtitle = "Play Services status, sanitized logs, cache reset",
+                        iconRes = GeoIcons.Terminal,
+                        onClick = onOpenDiagnostics,
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = GeoSpacing.cardPadding),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    )
+                    SettingsNavigationItem(
+                        title = "About GeoPulse",
+                        subtitle = "Version ${BuildConfig.VERSION_NAME}, open-source licenses",
+                        iconRes = GeoIcons.Info,
+                        onClick = onOpenAbout,
+                    )
+                }
             }
-            Spacer(modifier = Modifier.height(GeoSpacing.xs))
-            SettingsNavigationRow(
-                title = "Schedules & Filters",
-                subtitle = "Every ${uiState.config.intervalMinutes} min • Movement & speed rules",
-                iconRes = GeoIcons.Clock,
-                onClick = onOpenSchedules,
-            )
-            Spacer(modifier = Modifier.height(GeoSpacing.xs))
-            SettingsNavigationRow(
-                title = "Permissions & Privacy",
-                subtitle = "Runtime permissions, kill switch, and data handling",
-                iconRes = GeoIcons.Privacy,
-                onClick = onOpenPrivacy,
-            )
-        }
-
-        item {
-            GeoSectionHeader(title = "System & Diagnostics")
-            Spacer(modifier = Modifier.height(GeoSpacing.xs))
-            SettingsNavigationRow(
-                title = "Diagnostics & Maintenance",
-                subtitle = "Play Services status, sanitized logs, cache reset",
-                iconRes = GeoIcons.Terminal,
-                onClick = onOpenDiagnostics,
-            )
-            Spacer(modifier = Modifier.height(GeoSpacing.xs))
-            SettingsNavigationRow(
-                title = "About GeoPulse",
-                subtitle = "Version ${BuildConfig.VERSION_NAME}, open-source licenses",
-                iconRes = GeoIcons.Info,
-                onClick = onOpenAbout,
-            )
         }
     }
 }
 
 @Composable
-private fun SettingsNavigationRow(
+private fun SettingsNavigationItem(
     title: String,
     subtitle: String,
     @DrawableRes iconRes: Int,
     onClick: () -> Unit,
 ) {
-    GeoCard(onClick = onClick) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = GeoSpacing.cardPadding, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GeoVectorIcon(
-                    resId = iconRes,
-                    contentDescription = null,
-                    size = 20.dp,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(modifier = Modifier.width(GeoSpacing.sm))
-                Column {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
             GeoVectorIcon(
-                resId = GeoIcons.ChevronRight,
-                contentDescription = "Open $title",
-                size = 18.dp,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                resId = iconRes,
+                contentDescription = null,
+                size = 20.dp,
+                tint = MaterialTheme.colorScheme.primary,
             )
+            Spacer(modifier = Modifier.width(GeoSpacing.md))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
+        Spacer(modifier = Modifier.width(GeoSpacing.xs))
+        GeoVectorIcon(
+            resId = GeoIcons.ChevronRight,
+            contentDescription = "Open $title",
+            size = 18.dp,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -301,75 +327,87 @@ fun PrivacyPermissionsContent(
     onOpenLocationSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(GeoSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(GeoSpacing.md),
-    ) {
-        item {
-            GeoCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    GeoVectorIcon(
-                        resId = GeoIcons.Privacy,
-                        contentDescription = null,
-                        size = 22.dp,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(modifier = Modifier.width(GeoSpacing.xs))
+    GeoResponsiveContainer(modifier = modifier) { responsiveModifier ->
+        LazyColumn(
+            modifier = responsiveModifier,
+            contentPadding = PaddingValues(
+                horizontal = GeoSpacing.screenHorizontal,
+                vertical = GeoSpacing.screenVertical,
+            ),
+            verticalArrangement = Arrangement.spacedBy(GeoSpacing.sectionGap),
+        ) {
+            item {
+                GeoCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        GeoVectorIcon(
+                            resId = GeoIcons.Privacy,
+                            contentDescription = null,
+                            size = 22.dp,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(modifier = Modifier.width(GeoSpacing.sm))
+                        Text(
+                            text = "Privacy Commitment",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
                     Text(
-                        text = "Privacy Commitment",
-                        style = MaterialTheme.typography.titleMedium,
+                        text = "GeoPulse only tracks when you explicitly choose to start tracking or trigger a one-time fix. " +
+                            "No data is shared without your configured destinations, optional battery percentage is off by default unless opted in under Settings, " +
+                            "and secrets are encrypted with Google Tink & Android Keystore.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = GeoSpacing.sm),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    )
+                    GeoSwitchRow(
+                        title = "Allow Location Tracking",
+                        subtitle = "Master kill switch. Turning off immediately halts any active foreground tracking.",
+                        checked = trackingMasterEnabled,
+                        onCheckedChange = onToggleMasterTracking,
+                        iconRes = GeoIcons.Security,
                     )
                 }
-                Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                Text(
-                    text = "GeoPulse only tracks when you explicitly choose to start tracking or trigger a one-time fix. " +
-                        "No data is shared without your configured destinations, optional battery percentage is off by default unless opted in under Settings, " +
-                        "and secrets are encrypted with Google Tink & Android Keystore.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(GeoSpacing.sm))
-                GeoSwitchRow(
-                    title = "Allow Location Tracking",
-                    subtitle = "Master kill switch. Turning off immediately halts any active foreground tracking.",
-                    checked = trackingMasterEnabled,
-                    onCheckedChange = onToggleMasterTracking,
-                    iconRes = GeoIcons.Security,
-                )
             }
-        }
 
-        item {
-            GeoCard {
-                Text(
-                    text = "Android Permissions Status",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(modifier = Modifier.height(GeoSpacing.sm))
-                PermissionStatusLine("Precise Location (ACCESS_FINE_LOCATION)", snapshot.hasFineLocation)
-                PermissionStatusLine("Approximate Location (ACCESS_COARSE_LOCATION)", snapshot.hasCoarseLocation)
-                PermissionStatusLine("Background Location (ACCESS_BACKGROUND_LOCATION)", snapshot.hasBackgroundLocation)
-                PermissionStatusLine("Notifications (POST_NOTIFICATIONS)", snapshot.hasPostNotifications)
-                PermissionStatusLine("Device GPS Services", snapshot.isDeviceLocationEnabled)
+            item {
+                GeoCard {
+                    Text(
+                        text = "Android Permissions Status",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                    PermissionStatusLine("Precise Location (ACCESS_FINE_LOCATION)", snapshot.hasFineLocation)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                    PermissionStatusLine("Approximate Location (ACCESS_COARSE_LOCATION)", snapshot.hasCoarseLocation)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                    PermissionStatusLine("Background Location (ACCESS_BACKGROUND_LOCATION)", snapshot.hasBackgroundLocation)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                    PermissionStatusLine("Notifications (POST_NOTIFICATIONS)", snapshot.hasPostNotifications)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                    PermissionStatusLine("Device GPS Services", snapshot.isDeviceLocationEnabled)
 
-                Spacer(modifier = Modifier.height(GeoSpacing.md))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
-                ) {
-                    GeoOutlinedButton(
-                        text = "App Settings",
-                        onClick = onOpenAppSettings,
-                        iconRes = GeoIcons.ExternalLink,
-                        modifier = Modifier.weight(1f),
-                    )
-                    GeoOutlinedButton(
-                        text = "GPS Settings",
-                        onClick = onOpenLocationSettings,
-                        iconRes = GeoIcons.Location,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Spacer(modifier = Modifier.height(GeoSpacing.lg))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
+                    ) {
+                        GeoOutlinedButton(
+                            text = "App Settings",
+                            onClick = onOpenAppSettings,
+                            iconRes = GeoIcons.ExternalLink,
+                            modifier = Modifier.weight(1f),
+                        )
+                        GeoOutlinedButton(
+                            text = "GPS Settings",
+                            onClick = onOpenLocationSettings,
+                            iconRes = GeoIcons.Location,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -381,17 +419,17 @@ private fun PermissionStatusLine(label: String, granted: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
-        Spacer(modifier = Modifier.width(GeoSpacing.xs))
+        Spacer(modifier = Modifier.width(GeoSpacing.sm))
         GeoStatusBadge(
             label = if (granted) "Granted" else "Off",
             tone = if (granted) StatusTone.SUCCESS else StatusTone.NEUTRAL,
@@ -445,122 +483,129 @@ fun DiagnosticsContent(
     onResetApp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(GeoSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(GeoSpacing.md),
-    ) {
-        item {
-            GeoCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                Text(
-                    text = "Runtime Health",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                PermissionStatusLine("Google Play Services (Fused Location)", uiState.playServicesAvailable)
-                PermissionStatusLine("Device GPS Services", uiState.gpsEnabled)
-                PermissionStatusLine("Google Maps Compose API Key", uiState.mapsApiKeyConfigured)
-                Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                Text(
-                    text = "Configured Integrations: ${uiState.destinationCount}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        item {
-            GeoCard {
-                Text(
-                    text = "Maintenance & Data",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(modifier = Modifier.height(GeoSpacing.sm))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
-                ) {
-                    GeoOutlinedButton(
-                        text = "Clear Logs",
-                        onClick = onClearLogs,
-                        iconRes = GeoIcons.Delete,
-                        modifier = Modifier.weight(1f),
-                    )
-                    GeoOutlinedButton(
-                        text = "Clear History",
-                        onClick = onClearHistory,
-                        iconRes = GeoIcons.History,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                GeoDestructiveButton(
-                    text = "Reset App & Credentials",
-                    onClick = onResetApp,
-                    iconRes = GeoIcons.Warning,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-
-        item {
-            GeoSectionHeader(
-                title = "Diagnostic Logs",
-                subtitle = "Secret tokens and webhook keys are automatically redacted",
-            )
-            Spacer(modifier = Modifier.height(GeoSpacing.xs))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs)) {
-                item {
-                    FilterChip(
-                        selected = uiState.selectedDiagnosticLevel == null,
-                        onClick = { onFilterLevel(null) },
-                        label = { Text("All") },
-                    )
-                }
-                items(DiagnosticLevel.entries) { lvl ->
-                    FilterChip(
-                        selected = uiState.selectedDiagnosticLevel == lvl,
-                        onClick = { onFilterLevel(lvl) },
-                        label = { Text(lvl.name) },
-                    )
-                }
-            }
-        }
-
-        if (uiState.diagnostics.isEmpty()) {
+    GeoResponsiveContainer(modifier = modifier) { responsiveModifier ->
+        LazyColumn(
+            modifier = responsiveModifier,
+            contentPadding = PaddingValues(
+                horizontal = GeoSpacing.screenHorizontal,
+                vertical = GeoSpacing.screenVertical,
+            ),
+            verticalArrangement = Arrangement.spacedBy(GeoSpacing.sectionGap),
+        ) {
             item {
-                GeoEmptyStateView(
-                    iconRes = GeoIcons.Terminal,
-                    title = "No diagnostic entries",
-                    description = "Operational events, GPS diagnostics, and delivery errors will appear here.",
-                )
-            }
-        } else {
-            items(uiState.diagnostics, key = { it.id }) { entry ->
-                val tone = when (entry.level) {
-                    DiagnosticLevel.INFO -> StatusTone.INFO
-                    DiagnosticLevel.WARN -> StatusTone.WARNING
-                    DiagnosticLevel.ERROR -> StatusTone.ERROR
+                GeoCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    Text(
+                        text = "Runtime Health",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                    PermissionStatusLine("Google Play Services (Fused Location)", uiState.playServicesAvailable)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                    PermissionStatusLine("Device GPS Services", uiState.gpsEnabled)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                    PermissionStatusLine("Google Maps Compose API Key", uiState.mapsApiKeyConfigured)
+                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                    Text(
+                        text = "Configured Integrations: ${uiState.destinationCount}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
+            }
+
+            item {
                 GeoCard {
+                    Text(
+                        text = "Maintenance & Data",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(modifier = Modifier.height(GeoSpacing.md))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
                     ) {
-                        GeoStatusBadge(label = entry.source, tone = tone)
-                        Text(
-                            text = TemplateFormatter.formatTimestamp(entry.timestampMillis),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        GeoOutlinedButton(
+                            text = "Clear Logs",
+                            onClick = onClearLogs,
+                            iconRes = GeoIcons.Delete,
+                            modifier = Modifier.weight(1f),
+                        )
+                        GeoOutlinedButton(
+                            text = "Clear History",
+                            onClick = onClearHistory,
+                            iconRes = GeoIcons.History,
+                            modifier = Modifier.weight(1f),
                         )
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = entry.message,
-                        style = GeoPulseTheme.telemetryTypography.codeSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                    GeoDestructiveButton(
+                        text = "Reset App & Credentials",
+                        onClick = onResetApp,
+                        iconRes = GeoIcons.Warning,
+                        modifier = Modifier.fillMaxWidth(),
                     )
+                }
+            }
+
+            item {
+                GeoSectionHeader(
+                    title = "Diagnostic Logs",
+                    subtitle = "Secret tokens and webhook keys are automatically redacted",
+                )
+                Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs)) {
+                    item {
+                        FilterChip(
+                            selected = uiState.selectedDiagnosticLevel == null,
+                            onClick = { onFilterLevel(null) },
+                            label = { Text("All") },
+                        )
+                    }
+                    items(DiagnosticLevel.entries) { lvl ->
+                        FilterChip(
+                            selected = uiState.selectedDiagnosticLevel == lvl,
+                            onClick = { onFilterLevel(lvl) },
+                            label = { Text(lvl.name) },
+                        )
+                    }
+                }
+            }
+
+            if (uiState.diagnostics.isEmpty()) {
+                item {
+                    GeoEmptyStateView(
+                        iconRes = GeoIcons.Terminal,
+                        title = "No diagnostic entries",
+                        description = "Operational events, GPS diagnostics, and delivery errors will appear here.",
+                    )
+                }
+            } else {
+                items(uiState.diagnostics, key = { it.id }) { entry ->
+                    val tone = when (entry.level) {
+                        DiagnosticLevel.INFO -> StatusTone.INFO
+                        DiagnosticLevel.WARN -> StatusTone.WARNING
+                        DiagnosticLevel.ERROR -> StatusTone.ERROR
+                    }
+                    GeoCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GeoStatusBadge(label = entry.source, tone = tone)
+                            Text(
+                                text = TemplateFormatter.formatTimestamp(entry.timestampMillis),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(GeoSpacing.xs))
+                        Text(
+                            text = entry.message,
+                            style = GeoPulseTheme.telemetryTypography.codeSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
             }
         }
@@ -569,105 +614,118 @@ fun DiagnosticsContent(
 
 @Composable
 fun AboutScreen(modifier: Modifier = Modifier) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(GeoSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(GeoSpacing.md),
-    ) {
-        item {
-            GeoCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(80.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xFF0A1628))
-                            .border(1.dp, Color(0xFF1E3A5F), RoundedCornerShape(20.dp)),
-                        contentAlignment = Alignment.Center,
+    GeoResponsiveContainer(modifier = modifier) { responsiveModifier ->
+        LazyColumn(
+            modifier = responsiveModifier,
+            contentPadding = PaddingValues(
+                horizontal = GeoSpacing.screenHorizontal,
+                vertical = GeoSpacing.screenVertical,
+            ),
+            verticalArrangement = Arrangement.spacedBy(GeoSpacing.sectionGap),
+        ) {
+            item {
+                GeoCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_splash_brand),
-                            contentDescription = "GeoPulse logo",
-                            modifier = Modifier.size(64.dp),
+                        Box(
+                            modifier = Modifier
+                                .size(88.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Color.White)
+                                .border(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    shape = RoundedCornerShape(24.dp),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_splash_brand),
+                                contentDescription = "GeoPulse logo",
+                                modifier = Modifier.size(72.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(GeoSpacing.md))
+                        Text(
+                            text = "GeoPulse",
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
+                        Spacer(modifier = Modifier.height(GeoSpacing.xxs))
+                        Text(
+                            text = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                        GeoStatusBadge(
+                            label = "Privacy-First Telemetry",
+                            tone = StatusTone.SUCCESS,
+                            iconRes = GeoIcons.Privacy,
                         )
                     }
+                }
+            }
+
+            item {
+                GeoCard {
+                    Text(
+                        text = "Open-Source Licenses & Attribution",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                    val libs = listOf(
+                        "AndroidX Jetpack, Compose, Room, DataStore, WorkManager & Hilt" to "Apache License 2.0",
+                        "Google Tink Android & Google Maps Compose" to "Apache License 2.0",
+                        "Square OkHttp & Retrofit" to "Apache License 2.0",
+                        "Lucide Icons v1.96.0" to "ISC License",
+                        "Simple Icons Brand Marks" to "CC0 1.0 Universal",
+                        "Inter & JetBrains Mono Fonts" to "SIL Open Font License 1.1",
+                        "Eclipse Paho MQTT Client v3" to "Eclipse Public License 2.0 / EDL 1.0",
+                        "Eclipse Angus Mail / Jakarta Mail" to "Eclipse Public License 2.0 / EDL 1.0",
+                    )
+                    libs.forEachIndexed { idx, (name, license) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(modifier = Modifier.width(GeoSpacing.sm))
+                            Text(
+                                text = license,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        if (idx < libs.lastIndex) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                        }
+                    }
+                }
+            }
+
+            item {
+                GeoCard {
+                    Text(
+                        text = "Developer & Setup",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     Spacer(modifier = Modifier.height(GeoSpacing.sm))
                     Text(
-                        text = "GeoPulse",
-                        style = MaterialTheme.typography.headlineMedium,
-                    )
-                    Text(
-                        text = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                        style = MaterialTheme.typography.bodyLarge,
+                        text = "GeoPulse uses Google Play Services FusedLocationProviderClient with user-initiated foreground services. " +
+                            "See the project README.md and THIRD_PARTY_LICENSES.md for API key setup and licensing documentation.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                    GeoStatusBadge(
-                        label = "Privacy-First Telemetry",
-                        tone = StatusTone.SUCCESS,
-                        iconRes = GeoIcons.Privacy,
-                    )
                 }
-            }
-        }
-
-        item {
-            GeoCard {
-                Text(
-                    text = "Open-Source Licenses & Attribution",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                val libs = listOf(
-                    "AndroidX Jetpack, Compose, Room, DataStore, WorkManager & Hilt" to "Apache License 2.0",
-                    "Google Tink Android & Google Maps Compose" to "Apache License 2.0",
-                    "Square OkHttp & Retrofit" to "Apache License 2.0",
-                    "Lucide Icons v1.96.0" to "ISC License",
-                    "Simple Icons Brand Marks" to "CC0 1.0 Universal",
-                    "Inter & JetBrains Mono Fonts" to "SIL Open Font License 1.1",
-                    "Eclipse Paho MQTT Client v3" to "Eclipse Public License 2.0 / EDL 1.0",
-                    "Eclipse Angus Mail / Jakarta Mail" to "Eclipse Public License 2.0 / EDL 1.0",
-                )
-                libs.forEach { (name, license) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = name,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(modifier = Modifier.width(GeoSpacing.xs))
-                        Text(
-                            text = license,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            GeoCard {
-                Text(
-                    text = "Developer & Setup",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                Text(
-                    text = "GeoPulse uses Google Play Services FusedLocationProviderClient with user-initiated foreground services. " +
-                        "See the project README.md and THIRD_PARTY_LICENSES.md for API key setup and licensing documentation.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }

@@ -7,30 +7,37 @@ import kotlinx.serialization.Serializable
 enum class DestinationType(
     val displayName: String,
     val shortDescription: String,
+    val defaultIncludeCoordinateImage: Boolean,
 ) {
     TELEGRAM(
         displayName = "Telegram Bot",
-        shortDescription = "Send location pins or formatted messages via Telegram Bot API",
+        shortDescription = "Send coordinate card images, messages, and native location pins",
+        defaultIncludeCoordinateImage = true,
     ),
     DISCORD(
         displayName = "Discord Webhook",
-        shortDescription = "Post rich location embeds with Google Maps links to a channel",
+        shortDescription = "Post rich embeds with attached coordinate card visuals and Maps links",
+        defaultIncludeCoordinateImage = true,
     ),
     WEBHOOK(
         displayName = "Generic Webhook",
         shortDescription = "Send signed or custom-header HTTPS JSON payloads to any endpoint",
+        defaultIncludeCoordinateImage = false,
     ),
     SLACK(
         displayName = "Slack Webhook",
-        shortDescription = "Deliver structured location updates to Slack Incoming Webhooks",
+        shortDescription = "Deliver structured Block Kit location cards to Slack Incoming Webhooks",
+        defaultIncludeCoordinateImage = true,
     ),
     EMAIL(
         displayName = "Email (SMTP)",
-        shortDescription = "Send TLS-encrypted location reports via SMTP mail server",
+        shortDescription = "Send TLS-encrypted location reports with embedded coordinate cards",
+        defaultIncludeCoordinateImage = true,
     ),
     MQTT(
         displayName = "MQTT Broker",
         shortDescription = "Publish telemetry JSON to an MQTT v3.1.1 broker topic",
+        defaultIncludeCoordinateImage = false,
     ),
 }
 
@@ -44,10 +51,14 @@ data class Destination(
     val minDistanceMeters: Float = 0f,
     val minSpeedKmh: Float = 0f,
     val config: DestinationConfig,
+    val includeCoordinateImage: Boolean? = null,
     val lastTestSuccess: Boolean? = null,
     val lastTestedAtMillis: Long? = null,
     val updatedAtMillis: Long = System.currentTimeMillis(),
 ) {
+    val effectiveIncludeCoordinateImage: Boolean
+        get() = includeCoordinateImage ?: type.defaultIncludeCoordinateImage
+
     companion object {
         const val DEFAULT_TEMPLATE: String =
             "GeoPulse Update ({{mode}})\nLat: {{lat}}, Lon: {{lon}}\nAccuracy: {{accuracy}} m | Speed: {{speed}} km/h\nTime: {{time}}\nMap: {{maps_url}}"

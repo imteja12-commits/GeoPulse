@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,12 +12,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +39,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.geopulse.app.domain.location.TemplateFormatter
+import dev.geopulse.app.domain.model.Destination
+import dev.geopulse.app.domain.model.LocationSample
 import dev.geopulse.app.domain.model.TrackingStatus
+import dev.geopulse.app.domain.model.TriggerMode
+import dev.geopulse.app.ui.components.CoordinateCardPreviewSheet
 import dev.geopulse.app.ui.components.DestinationIconBadge
 import dev.geopulse.app.ui.components.GeoCard
 import dev.geopulse.app.ui.components.GeoConfirmDialog
@@ -47,8 +52,10 @@ import dev.geopulse.app.ui.components.GeoIcons
 import dev.geopulse.app.ui.components.GeoMetricTile
 import dev.geopulse.app.ui.components.GeoOutlinedButton
 import dev.geopulse.app.ui.components.GeoPrimaryButton
+import dev.geopulse.app.ui.components.GeoResponsiveContainer
 import dev.geopulse.app.ui.components.GeoSectionHeader
 import dev.geopulse.app.ui.components.GeoStatusBadge
+import dev.geopulse.app.ui.components.GeoTextActionButton
 import dev.geopulse.app.ui.components.GeoTonalButton
 import dev.geopulse.app.ui.components.GeoVectorIcon
 import dev.geopulse.app.ui.components.StatusTone
@@ -75,6 +82,7 @@ fun DashboardScreen(
     var showStopConfirm by remember { mutableStateOf(false) }
     var showPermissionDeniedDialog by remember { mutableStateOf(false) }
     var pendingActionAfterPerm by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var coordinateCardPreview by remember { mutableStateOf<Pair<LocationSample, List<LocationSample>>?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -146,6 +154,17 @@ fun DashboardScreen(
         )
     }
 
+    coordinateCardPreview?.let { (cardSample, cardTrail) ->
+        CoordinateCardPreviewSheet(
+            sample = cardSample,
+            mode = if (uiState.trackingState.status == TrackingStatus.TRACKING) TriggerMode.PERIODIC else TriggerMode.ONE_TIME,
+            trail = cardTrail,
+            includeBatteryInCard = uiState.config.includeBatteryTelemetry,
+            onShowMessage = onShowMessage,
+            onDismiss = { coordinateCardPreview = null },
+        )
+    }
+
     DashboardContent(
         uiState = uiState,
         permissionSnapshot = snapshot,
@@ -173,6 +192,7 @@ fun DashboardScreen(
         onOpenPrivacy = onOpenPrivacy,
         onGrantPermission = { permissionLauncher.launch(PermissionHelper.foregroundPermissions) },
         onOpenLocationSettings = { PermissionHelper.openLocationSettings(context) },
+        onOpenCoordinateCard = { sample, trail -> coordinateCardPreview = sample to trail },
     )
 }
 
@@ -193,6 +213,7 @@ fun DashboardContent(
     onOpenLocationSettings: () -> Unit,
     modifier: Modifier = Modifier,
     previewNowMillis: Long? = null,
+    onOpenCoordinateCard: (LocationSample, List<LocationSample>) -> Unit = { _, _ -> },
 ) {
     val tracking = uiState.trackingState
     val semantic = GeoPulseTheme.semanticColors
@@ -220,381 +241,406 @@ fun DashboardContent(
         }
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(GeoSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(GeoSpacing.md),
-    ) {
-        if (!permissionSnapshot.hasForegroundLocation || !permissionSnapshot.isDeviceLocationEnabled) {
-            item {
-                GeoCard(
-                    containerColor = semantic.warningContainer,
-                    borderColor = semantic.warning.copy(alpha = 0.4f),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        GeoVectorIcon(
-                            resId = GeoIcons.Warning,
-                            contentDescription = null,
-                            size = 20.dp,
-                            tint = semantic.onWarningContainer,
-                        )
-                        Spacer(modifier = Modifier.width(GeoSpacing.xs))
+    GeoResponsiveContainer(modifier = modifier) { responsiveModifier ->
+        LazyColumn(
+            modifier = responsiveModifier,
+            contentPadding = PaddingValues(
+                horizontal = GeoSpacing.screenHorizontal,
+                vertical = GeoSpacing.screenVertical,
+            ),
+            verticalArrangement = Arrangement.spacedBy(GeoSpacing.sectionGap),
+        ) {
+            if (!permissionSnapshot.hasForegroundLocation || !permissionSnapshot.isDeviceLocationEnabled) {
+                item {
+                    GeoCard(
+                        containerColor = semantic.warningContainer,
+                        borderColor = semantic.warning.copy(alpha = 0.35f),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            GeoVectorIcon(
+                                resId = GeoIcons.Warning,
+                                contentDescription = null,
+                                size = 20.dp,
+                                tint = semantic.onWarningContainer,
+                            )
+                            Spacer(modifier = Modifier.width(GeoSpacing.sm))
+                            Text(
+                                text = if (!permissionSnapshot.hasForegroundLocation) {
+                                    "Location permission required"
+                                } else {
+                                    "Device GPS is turned off"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = semantic.onWarningContainer,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(GeoSpacing.xs))
                         Text(
                             text = if (!permissionSnapshot.hasForegroundLocation) {
-                                "Location permission required"
+                                "Grant location access so GeoPulse can retrieve GPS coordinates when you press Start or send a one-time ping."
                             } else {
-                                "Device GPS is turned off"
+                                "Enable device location services in Android settings to receive GPS fixes."
                             },
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.bodySmall,
                             color = semantic.onWarningContainer,
                         )
+                        Spacer(modifier = Modifier.height(GeoSpacing.md))
+                        GeoOutlinedButton(
+                            text = if (!permissionSnapshot.hasForegroundLocation) "Grant Location" else "Open Location Settings",
+                            onClick = if (!permissionSnapshot.hasForegroundLocation) onGrantPermission else onOpenLocationSettings,
+                            iconRes = GeoIcons.Location,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
-                    Spacer(modifier = Modifier.height(GeoSpacing.xxs))
-                    Text(
-                        text = if (!permissionSnapshot.hasForegroundLocation) {
-                            "Grant location access so GeoPulse can retrieve GPS coordinates when you press Start or Ping."
-                        } else {
-                            "Enable device location services in Android settings to receive GPS fixes."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = semantic.onWarningContainer,
-                    )
-                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
-                    GeoOutlinedButton(
-                        text = if (!permissionSnapshot.hasForegroundLocation) "Grant Location" else "Open Location Settings",
-                        onClick = if (!permissionSnapshot.hasForegroundLocation) onGrantPermission else onOpenLocationSettings,
-                        iconRes = GeoIcons.Location,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             }
-        }
 
-        // Hero System Status Card
-        item {
-            GeoCard(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+            // Hero System Status Card
+            item {
+                GeoCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        TrackingPulseIndicator(
-                            active = tracking.status == TrackingStatus.TRACKING,
-                            paused = tracking.status == TrackingStatus.PAUSED,
-                        )
-                        Spacer(modifier = Modifier.width(GeoSpacing.sm))
-                        Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TrackingPulseIndicator(
+                                active = tracking.status == TrackingStatus.TRACKING,
+                                paused = tracking.status == TrackingStatus.PAUSED,
+                                size = 40.dp,
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Tracking Status",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                AnimatedContent(
+                                    targetState = tracking.status,
+                                    label = "trackingStatusLabel",
+                                ) { status ->
+                                    val label = when (status) {
+                                        TrackingStatus.IDLE -> "Off — Ready"
+                                        TrackingStatus.ONE_TIME_FETCHING -> "Acquiring Fix…"
+                                        TrackingStatus.TRACKING -> "Tracking Active"
+                                        TrackingStatus.PAUSED -> "Paused"
+                                    }
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(GeoSpacing.xs))
+
+                        val (badgeLabel, badgeTone, badgeIcon) = when (tracking.status) {
+                            TrackingStatus.TRACKING -> Triple("Active", StatusTone.SUCCESS, GeoIcons.GpsSignal)
+                            TrackingStatus.PAUSED -> Triple("Paused", StatusTone.WARNING, GeoIcons.Pause)
+                            TrackingStatus.ONE_TIME_FETCHING -> Triple("Locating", StatusTone.INFO, GeoIcons.Refresh)
+                            TrackingStatus.IDLE -> Triple("Off", StatusTone.NEUTRAL, GeoIcons.Security)
+                        }
+                        GeoStatusBadge(label = badgeLabel, tone = badgeTone, iconRes = badgeIcon)
+                    }
+
+                    Spacer(modifier = Modifier.height(GeoSpacing.lg))
+
+                    val sample = tracking.lastSample
+                    if (sample != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
                             Text(
-                                text = "Tracking Status",
+                                text = "Last Known Coordinates",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
                             )
-                            AnimatedContent(
-                                targetState = tracking.status,
-                                label = "trackingStatusLabel",
-                            ) { status ->
-                                val label = when (status) {
-                                    TrackingStatus.IDLE -> "Off — Ready"
-                                    TrackingStatus.ONE_TIME_FETCHING -> "Acquiring Fix…"
-                                    TrackingStatus.TRACKING -> "Tracking Active"
-                                    TrackingStatus.PAUSED -> "Paused"
-                                }
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                            GeoTextActionButton(
+                                text = "Image Card",
+                                onClick = { onOpenCoordinateCard(sample, tracking.trail) },
+                                iconRes = GeoIcons.Image,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(GeoSpacing.xxs))
+                        Text(
+                            text = "${"%.6f".format(Locale.US, sample.latitude)}, ${"%.6f".format(Locale.US, sample.longitude)}",
+                            style = GeoPulseTheme.telemetryTypography.coordinatePrimary,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(modifier = Modifier.height(GeoSpacing.md))
+                        val isLargeScale = LocalDensity.current.fontScale >= 1.3f
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            maxItemsInEachRow = if (isLargeScale) 2 else 3,
+                        ) {
+                            GeoMetricTile(
+                                label = "Accuracy",
+                                value = "±${"%.1f".format(Locale.US, sample.accuracyMeters)} m",
+                                iconRes = GeoIcons.Crosshair,
+                                modifier = Modifier.weight(1f),
+                            )
+                            GeoMetricTile(
+                                label = "Speed",
+                                value = "${"%.1f".format(Locale.US, sample.speedKmh)} km/h",
+                                iconRes = GeoIcons.NavigationArrow,
+                                modifier = Modifier.weight(1f),
+                            )
+                            GeoMetricTile(
+                                label = "Next Fix",
+                                value = nextUpdateLabel,
+                                iconRes = GeoIcons.Clock,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                        Text(
+                            text = "Updated ${TemplateFormatter.formatTimestamp(sample.timestampMillis)}" +
+                                (tracking.lastDeliverySummary?.let { " • $it" } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            text = "No coordinates captured yet. Tap Start Tracking or send a one-time GPS ping.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(GeoSpacing.xs))
+                        Text(
+                            text = "Next update: $nextUpdateLabel",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    if (!tracking.lastErrorMessage.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                        GeoStatusBadge(
+                            label = tracking.lastErrorMessage,
+                            tone = StatusTone.ERROR,
+                            iconRes = GeoIcons.Error,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(GeoSpacing.lg))
+
+                    // Primary Tracking Controls
+                    when (tracking.status) {
+                        TrackingStatus.IDLE, TrackingStatus.ONE_TIME_FETCHING -> {
+                            GeoPrimaryButton(
+                                text = "Start Tracking",
+                                onClick = onStartTracking,
+                                iconRes = GeoIcons.Play,
+                                enabled = uiState.config.trackingMasterEnabled,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                            GeoTonalButton(
+                                text = "Send One-Time Fix",
+                                onClick = onOneTimeLocation,
+                                iconRes = GeoIcons.Target,
+                                loading = uiState.isSendingOneTime || tracking.status == TrackingStatus.ONE_TIME_FETCHING,
+                                enabled = uiState.config.trackingMasterEnabled,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        TrackingStatus.TRACKING -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
+                            ) {
+                                GeoTonalButton(
+                                    text = "Pause",
+                                    onClick = onPauseTracking,
+                                    iconRes = GeoIcons.Pause,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GeoDestructiveButton(
+                                    text = "Stop",
+                                    onClick = onStopTracking,
+                                    iconRes = GeoIcons.Stop,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                        TrackingStatus.PAUSED -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
+                            ) {
+                                GeoPrimaryButton(
+                                    text = "Resume",
+                                    onClick = onResumeTracking,
+                                    iconRes = GeoIcons.Play,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GeoDestructiveButton(
+                                    text = "Stop",
+                                    onClick = onStopTracking,
+                                    iconRes = GeoIcons.Stop,
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.width(GeoSpacing.xs))
-
-                    val (badgeLabel, badgeTone, badgeIcon) = when (tracking.status) {
-                        TrackingStatus.TRACKING -> Triple("Active", StatusTone.SUCCESS, GeoIcons.GpsSignal)
-                        TrackingStatus.PAUSED -> Triple("Paused", StatusTone.WARNING, GeoIcons.Pause)
-                        TrackingStatus.ONE_TIME_FETCHING -> Triple("Locating", StatusTone.INFO, GeoIcons.Refresh)
-                        TrackingStatus.IDLE -> Triple("Off", StatusTone.NEUTRAL, GeoIcons.LockBadgeFallback)
-                    }
-                    GeoStatusBadge(label = badgeLabel, tone = badgeTone, iconRes = badgeIcon)
-                }
-
-                Spacer(modifier = Modifier.height(GeoSpacing.md))
-
-                val sample = tracking.lastSample
-                if (sample != null) {
-                    Text(
-                        text = "Last Known Coordinates",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(GeoSpacing.xxs))
-                    Text(
-                        text = "${"%.6f".format(Locale.US, sample.latitude)}, ${"%.6f".format(Locale.US, sample.longitude)}",
-                        style = GeoPulseTheme.telemetryTypography.coordinatePrimary,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
-                    val isLargeScale = LocalDensity.current.fontScale >= 1.3f
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
-                        verticalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
-                        maxItemsInEachRow = if (isLargeScale) 2 else 3,
-                    ) {
-                        GeoMetricTile(
-                            label = "Accuracy",
-                            value = "±${"%.1f".format(Locale.US, sample.accuracyMeters)} m",
-                            iconRes = GeoIcons.Crosshair,
-                            modifier = Modifier.weight(1f),
-                        )
-                        GeoMetricTile(
-                            label = "Speed",
-                            value = "${"%.1f".format(Locale.US, sample.speedKmh)} km/h",
-                            iconRes = GeoIcons.NavigationArrow,
-                            modifier = Modifier.weight(1f),
-                        )
-                        GeoMetricTile(
-                            label = "Next Fix",
-                            value = nextUpdateLabel,
-                            iconRes = GeoIcons.Clock,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                    Text(
-                        text = "Updated ${TemplateFormatter.formatTimestamp(sample.timestampMillis)}" +
-                            (tracking.lastDeliverySummary?.let { " • $it" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    Text(
-                        text = "No coordinates captured yet. Tap Start Tracking or send a one-time GPS ping.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                    Text(
-                        text = "Next update: $nextUpdateLabel",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                if (!tracking.lastErrorMessage.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
-                    GeoStatusBadge(
-                        label = tracking.lastErrorMessage,
-                        tone = StatusTone.ERROR,
-                        iconRes = GeoIcons.Error,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(GeoSpacing.md))
-
-                // Primary Tracking Controls
-                when (tracking.status) {
-                    TrackingStatus.IDLE, TrackingStatus.ONE_TIME_FETCHING -> {
-                        GeoPrimaryButton(
-                            text = "Start Tracking",
-                            onClick = onStartTracking,
-                            iconRes = GeoIcons.Play,
-                            enabled = uiState.config.trackingMasterEnabled,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                        GeoTonalButton(
-                            text = "Send One-Time Location",
-                            onClick = onOneTimeLocation,
-                            iconRes = GeoIcons.Target,
-                            loading = uiState.isSendingOneTime || tracking.status == TrackingStatus.ONE_TIME_FETCHING,
-                            enabled = uiState.config.trackingMasterEnabled,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    TrackingStatus.TRACKING -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
-                        ) {
-                            GeoTonalButton(
-                                text = "Pause",
-                                onClick = onPauseTracking,
-                                iconRes = GeoIcons.Pause,
-                                modifier = Modifier.weight(1f),
-                            )
-                            GeoDestructiveButton(
-                                text = "Stop Tracking",
-                                onClick = onStopTracking,
-                                iconRes = GeoIcons.Stop,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                    TrackingStatus.PAUSED -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
-                        ) {
-                            GeoPrimaryButton(
-                                text = "Resume",
-                                onClick = onResumeTracking,
-                                iconRes = GeoIcons.Play,
-                                modifier = Modifier.weight(1f),
-                            )
-                            GeoDestructiveButton(
-                                text = "Stop Tracking",
-                                onClick = onStopTracking,
-                                iconRes = GeoIcons.Stop,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
                 }
             }
-        }
 
-        // Schedule Summary Card
-        item {
-            GeoSectionHeader(
-                title = "Periodic Schedule",
-                subtitle = "Configure foreground update interval & filters",
-                action = {
-                    GeoOutlinedButton(
-                        text = "Configure",
-                        onClick = onOpenSchedules,
-                        iconRes = GeoIcons.Sliders,
-                    )
-                },
-            )
-            Spacer(modifier = Modifier.height(GeoSpacing.xs))
-            GeoCard(onClick = onOpenSchedules) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        GeoVectorIcon(
-                            resId = GeoIcons.Clock,
-                            contentDescription = null,
-                            size = 22.dp,
-                            tint = MaterialTheme.colorScheme.primary,
+            // Schedule Summary Card
+            item {
+                GeoSectionHeader(
+                    title = "Periodic Schedule",
+                    subtitle = "Foreground update interval & filters",
+                    action = {
+                        GeoTextActionButton(
+                            text = "Configure",
+                            onClick = onOpenSchedules,
+                            iconRes = GeoIcons.Sliders,
                         )
+                    },
+                )
+                Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                GeoCard(onClick = onOpenSchedules) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            GeoVectorIcon(
+                                resId = GeoIcons.Clock,
+                                contentDescription = null,
+                                size = 22.dp,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column {
+                                Text(
+                                    text = "Every ${uiState.config.intervalMinutes} min",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = buildString {
+                                        append(if (uiState.config.highAccuracy) "High accuracy GPS" else "Balanced power")
+                                        if (uiState.config.minDistanceMeters > 0f) {
+                                            append(" • Min ${uiState.config.minDistanceMeters.toInt()} m")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.width(GeoSpacing.sm))
-                        Column {
-                            Text(
-                                text = "Every ${uiState.config.intervalMinutes} min",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = buildString {
-                                    append(if (uiState.config.highAccuracy) "High accuracy GPS" else "Balanced power")
-                                    if (uiState.config.minDistanceMeters > 0f) {
-                                        append(" • Min ${uiState.config.minDistanceMeters.toInt()} m")
-                                    }
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        GeoStatusBadge(
+                            label = if (uiState.config.periodicEnabled) "Scheduled" else "Manual",
+                            tone = if (uiState.config.periodicEnabled) StatusTone.SUCCESS else StatusTone.NEUTRAL,
+                        )
                     }
-                    GeoStatusBadge(
-                        label = if (uiState.config.periodicEnabled) "Scheduled" else "Manual",
-                        tone = if (uiState.config.periodicEnabled) StatusTone.SUCCESS else StatusTone.NEUTRAL,
-                    )
                 }
             }
-        }
 
-        // Integrations Connectivity Overview
-        item {
-            GeoSectionHeader(
-                title = "Integrations",
-                subtitle = "${uiState.destinations.count { it.enabled }} active destination(s)",
-                action = {
-                    GeoOutlinedButton(
-                        text = "Manage",
-                        onClick = onOpenIntegrations,
-                        iconRes = GeoIcons.Integrations,
-                    )
-                },
-            )
-            Spacer(modifier = Modifier.height(GeoSpacing.xs))
-            GeoCard {
+            // Integrations Connectivity Overview (clean grouped rows without nested boxed borders)
+            item {
+                GeoSectionHeader(
+                    title = "Integrations",
+                    subtitle = "${uiState.destinations.count { it.enabled }} active destination(s)",
+                    action = {
+                        GeoTextActionButton(
+                            text = "Manage",
+                            onClick = onOpenIntegrations,
+                            iconRes = GeoIcons.Integrations,
+                        )
+                    },
+                )
+                Spacer(modifier = Modifier.height(GeoSpacing.sm))
                 if (uiState.destinations.isEmpty()) {
-                    Text(
-                        text = "No integrations configured yet. Add Telegram, Discord, Slack, Webhook, Email, or MQTT to forward your location.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
-                    GeoTonalButton(
-                        text = "Add Integration",
-                        onClick = onOpenIntegrations,
-                        iconRes = GeoIcons.Plus,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    GeoCard {
+                        Text(
+                            text = "No integrations configured yet. Add Telegram, Discord, Slack, Webhook, Email, or MQTT to forward your location.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(GeoSpacing.md))
+                        GeoTonalButton(
+                            text = "Add Integration",
+                            onClick = onOpenIntegrations,
+                            iconRes = GeoIcons.Plus,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 } else {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
-                        verticalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
-                    ) {
-                        uiState.destinations.forEach { dest ->
+                    GeoCard(contentPadding = PaddingValues(vertical = GeoSpacing.xs)) {
+                        uiState.destinations.forEachIndexed { index, dest ->
                             DestinationSummaryRow(
                                 destination = dest,
                                 onClick = onOpenIntegrations,
                             )
+                            if (index < uiState.destinations.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = GeoSpacing.cardPadding),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // Privacy Footer Card
-        item {
-            GeoCard(onClick = onOpenPrivacy) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        GeoVectorIcon(
-                            resId = GeoIcons.Privacy,
-                            contentDescription = null,
-                            size = 20.dp,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(modifier = Modifier.width(GeoSpacing.sm))
-                        Column {
-                            Text(
-                                text = "Consent & Privacy Controls",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
+            // Privacy Footer Card
+            item {
+                GeoCard(onClick = onOpenPrivacy) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            GeoVectorIcon(
+                                resId = GeoIcons.Privacy,
+                                contentDescription = null,
+                                size = 20.dp,
+                                tint = MaterialTheme.colorScheme.primary,
                             )
-                            Text(
-                                text = "No data leaves your device without your explicit action.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column {
+                                Text(
+                                    text = "Consent & Privacy Controls",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "No data leaves your device without your explicit action.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
+                        Spacer(modifier = Modifier.width(GeoSpacing.xs))
+                        GeoVectorIcon(
+                            resId = GeoIcons.ChevronRight,
+                            contentDescription = "Open Privacy Settings",
+                            size = 18.dp,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    GeoVectorIcon(
-                        resId = GeoIcons.ChevronRight,
-                        contentDescription = "Open Privacy Settings",
-                        size = 18.dp,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }
@@ -603,47 +649,43 @@ fun DashboardContent(
 
 @Composable
 private fun DestinationSummaryRow(
-    destination: dev.geopulse.app.domain.model.Destination,
+    destination: Destination,
     onClick: () -> Unit,
 ) {
-    GeoCard(
-        onClick = onClick,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = GeoSpacing.cardPadding, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                DestinationIconBadge(
-                    type = destination.type,
-                    containerSize = 36.dp,
-                    iconSize = 20.dp,
-                )
-                Spacer(modifier = Modifier.width(GeoSpacing.sm))
-                Column {
-                    Text(
-                        text = destination.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = destination.config.maskedEndpoint(),
-                        style = GeoPulseTheme.telemetryTypography.codeSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(GeoSpacing.xs))
-            GeoStatusBadge(
-                label = if (destination.enabled) "Configured" else "Off",
-                tone = if (destination.enabled) StatusTone.SUCCESS else StatusTone.NEUTRAL,
-                iconRes = if (destination.enabled) GeoIcons.Success else null,
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            DestinationIconBadge(
+                type = destination.type,
+                containerSize = 40.dp,
+                iconSize = 20.dp,
             )
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = destination.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = destination.config.maskedEndpoint(),
+                    style = GeoPulseTheme.telemetryTypography.codeSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
+        Spacer(modifier = Modifier.width(GeoSpacing.sm))
+        GeoStatusBadge(
+            label = if (destination.enabled) "Configured" else "Off",
+            tone = if (destination.enabled) StatusTone.SUCCESS else StatusTone.NEUTRAL,
+            iconRes = if (destination.enabled) GeoIcons.Success else null,
+        )
     }
 }
-
-private val GeoIcons.LockBadgeFallback: Int
-    get() = GeoIcons.Security

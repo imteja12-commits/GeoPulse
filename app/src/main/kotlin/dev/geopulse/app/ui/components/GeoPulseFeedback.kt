@@ -120,7 +120,7 @@ fun GeoSwitchRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -131,19 +131,19 @@ fun GeoSwitchRow(
             if (iconRes != null) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center,
                 ) {
                     GeoVectorIcon(
                         resId = iconRes,
                         contentDescription = null,
-                        size = 18.dp,
+                        size = 20.dp,
                         tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Spacer(modifier = Modifier.width(GeoSpacing.sm))
+                Spacer(modifier = Modifier.width(14.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -151,7 +151,7 @@ fun GeoSwitchRow(
                     style = MaterialTheme.typography.titleSmall,
                     color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
@@ -159,7 +159,7 @@ fun GeoSwitchRow(
                 )
             }
         }
-        Spacer(modifier = Modifier.width(GeoSpacing.sm))
+        Spacer(modifier = Modifier.width(GeoSpacing.md))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
@@ -185,11 +185,11 @@ fun GeoConfirmDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(28.dp),
         icon = {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(iconBg),
                 contentAlignment = Alignment.Center,
@@ -197,7 +197,7 @@ fun GeoConfirmDialog(
                 GeoVectorIcon(
                     resId = iconRes,
                     contentDescription = null,
-                    size = 22.dp,
+                    size = 24.dp,
                     tint = iconTint,
                 )
             }
@@ -219,6 +219,7 @@ fun GeoConfirmDialog(
         confirmButton = {
             TextButton(
                 onClick = onConfirm,
+                shape = CircleShape,
                 colors = if (destructive) {
                     ButtonDefaults.textButtonColors(contentColor = semantic.danger)
                 } else {
@@ -229,7 +230,10 @@ fun GeoConfirmDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                shape = CircleShape,
+            ) {
                 Text(text = dismissText, style = MaterialTheme.typography.labelLarge)
             }
         },

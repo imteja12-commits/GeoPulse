@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -44,6 +45,7 @@ import dev.geopulse.app.domain.location.TemplateFormatter
 import dev.geopulse.app.domain.model.DeliveryStatus
 import dev.geopulse.app.domain.model.LocationEventWithDeliveries
 import dev.geopulse.app.domain.model.TriggerMode
+import dev.geopulse.app.ui.components.CoordinateCardPreviewSheet
 import dev.geopulse.app.ui.components.DestinationIconBadge
 import dev.geopulse.app.ui.components.GeoCard
 import dev.geopulse.app.ui.components.GeoConfirmDialog
@@ -52,6 +54,8 @@ import dev.geopulse.app.ui.components.GeoIcons
 import dev.geopulse.app.ui.components.GeoLoadingView
 import dev.geopulse.app.ui.components.GeoOutlinedButton
 import dev.geopulse.app.ui.components.GeoOutlinedTextField
+import dev.geopulse.app.ui.components.GeoPrimaryButton
+import dev.geopulse.app.ui.components.GeoResponsiveContainer
 import dev.geopulse.app.ui.components.GeoStatusBadge
 import dev.geopulse.app.ui.components.GeoVectorIcon
 import dev.geopulse.app.ui.components.StatusTone
@@ -68,6 +72,7 @@ fun HistoryScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedEvent by remember { mutableStateOf<LocationEventWithDeliveries?>(null) }
+    var cardPreviewEvent by remember { mutableStateOf<LocationEventWithDeliveries?>(null) }
     var showClearConfirm by remember { mutableStateOf(false) }
 
     if (showClearConfirm) {
@@ -86,9 +91,23 @@ fun HistoryScreen(
         )
     }
 
+    cardPreviewEvent?.let { previewTarget ->
+        CoordinateCardPreviewSheet(
+            sample = previewTarget.sample,
+            mode = previewTarget.triggerMode,
+            includeBatteryInCard = previewTarget.sample.batteryPercent != null,
+            onShowMessage = onShowMessage,
+            onDismiss = { cardPreviewEvent = null },
+        )
+    }
+
     selectedEvent?.let { event ->
         EventDetailDialog(
             event = event,
+            onGenerateCardImage = {
+                selectedEvent = null
+                cardPreviewEvent = event
+            },
             onCopyCoordinates = {
                 val coords = "${"%.6f".format(Locale.US, event.sample.latitude)}, ${"%.6f".format(Locale.US, event.sample.longitude)}"
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -128,131 +147,140 @@ fun HistoryContent(
     onStartTracking: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = GeoSpacing.md, vertical = GeoSpacing.xs),
-            verticalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+    GeoResponsiveContainer(modifier = modifier) { responsiveModifier ->
+        Column(modifier = responsiveModifier) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = GeoSpacing.screenHorizontal, vertical = GeoSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
             ) {
-                GeoOutlinedTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = onSearchChanged,
-                    label = "Search history",
-                    placeholder = "Coordinates, destination, status…",
-                    leadingIconRes = GeoIcons.Search,
-                    modifier = Modifier.weight(1f),
-                )
-                if (uiState.events.isNotEmpty()) {
-                    IconButton(onClick = onClearHistory) {
-                        GeoVectorIcon(
-                            resId = GeoIcons.Delete,
-                            contentDescription = "Clear event history",
-                            size = 20.dp,
-                            tint = MaterialTheme.colorScheme.error,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+                ) {
+                    GeoOutlinedTextField(
+                        value = uiState.searchQuery,
+                        onValueChange = onSearchChanged,
+                        label = "Search history",
+                        placeholder = "Coordinates, destination, status…",
+                        leadingIconRes = GeoIcons.Search,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (uiState.events.isNotEmpty()) {
+                        IconButton(onClick = onClearHistory) {
+                            GeoVectorIcon(
+                                resId = GeoIcons.Delete,
+                                contentDescription = "Clear event history",
+                                size = 20.dp,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs)) {
+                    items(HistoryFilter.entries) { filter ->
+                        FilterChip(
+                            selected = uiState.selectedFilter == filter,
+                            onClick = { onFilterSelected(filter) },
+                            label = { Text(filter.label) },
+                            shape = CircleShape,
+                            leadingIcon = if (uiState.selectedFilter == filter) {
+                                { GeoVectorIcon(resId = GeoIcons.Check, contentDescription = null, size = 16.dp) }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
             }
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs)) {
-                items(HistoryFilter.entries) { filter ->
-                    FilterChip(
-                        selected = uiState.selectedFilter == filter,
-                        onClick = { onFilterSelected(filter) },
-                        label = { Text(filter.label) },
-                        leadingIcon = if (uiState.selectedFilter == filter) {
-                            { GeoVectorIcon(resId = GeoIcons.Check, contentDescription = null, size = 16.dp) }
-                        } else {
-                            null
-                        },
+            when {
+                uiState.isLoading -> GeoLoadingView(message = "Loading tracking events…")
+                uiState.events.isEmpty() -> {
+                    GeoEmptyStateView(
+                        iconRes = GeoIcons.Route,
+                        title = "No tracking events yet",
+                        description = "Start periodic tracking or send a one-time fix from the Dashboard to log GPS coordinates and delivery status.",
+                        actionText = "Go to Dashboard",
+                        actionIconRes = GeoIcons.Dashboard,
+                        onAction = onStartTracking,
                     )
                 }
-            }
-        }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            horizontal = GeoSpacing.screenHorizontal,
+                            vertical = GeoSpacing.sm,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(GeoSpacing.md),
+                    ) {
+                        items(uiState.events, key = { it.id }) { event ->
+                            GeoCard(onClick = { onSelectEvent(event) }) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = TemplateFormatter.formatTimestamp(event.sample.timestampMillis),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    GeoStatusBadge(
+                                        label = when (event.triggerMode) {
+                                            TriggerMode.ONE_TIME -> "One-Time"
+                                            TriggerMode.PERIODIC -> "Periodic"
+                                            TriggerMode.SCHEDULED_WINDOW -> "Scheduled"
+                                        },
+                                        tone = StatusTone.INFO,
+                                    )
+                                }
 
-        when {
-            uiState.isLoading -> GeoLoadingView(message = "Loading tracking events…")
-            uiState.events.isEmpty() -> {
-                GeoEmptyStateView(
-                    iconRes = GeoIcons.Route,
-                    title = "No tracking events yet",
-                    description = "Start periodic tracking or send a one-time fix from the Dashboard to log GPS coordinates and delivery status.",
-                    actionText = "Go to Dashboard",
-                    actionIconRes = GeoIcons.Dashboard,
-                    onAction = onStartTracking,
-                )
-            }
-            else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(GeoSpacing.md),
-                    verticalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
-                ) {
-                    items(uiState.events, key = { it.id }) { event ->
-                        GeoCard(onClick = { onSelectEvent(event) }) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                                Spacer(modifier = Modifier.height(GeoSpacing.xs))
+
                                 Text(
-                                    text = TemplateFormatter.formatTimestamp(event.sample.timestampMillis),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    text = "${"%.6f".format(Locale.US, event.sample.latitude)}, ${"%.6f".format(Locale.US, event.sample.longitude)}",
+                                    style = GeoPulseTheme.telemetryTypography.coordinatePrimary,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+
+                                Spacer(modifier = Modifier.height(6.dp))
+
+                                Text(
+                                    text = "Accuracy ±${"%.1f".format(Locale.US, event.sample.accuracyMeters)}m • Speed ${"%.1f".format(Locale.US, event.sample.speedKmh)} km/h",
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                GeoStatusBadge(
-                                    label = when (event.triggerMode) {
-                                        TriggerMode.ONE_TIME -> "One-Time"
-                                        TriggerMode.PERIODIC -> "Periodic"
-                                        TriggerMode.SCHEDULED_WINDOW -> "Scheduled"
-                                    },
-                                    tone = StatusTone.INFO,
-                                )
-                            }
 
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Text(
-                                text = "${"%.6f".format(Locale.US, event.sample.latitude)}, ${"%.6f".format(Locale.US, event.sample.longitude)}",
-                                style = GeoPulseTheme.telemetryTypography.coordinatePrimary,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            Text(
-                                text = "Accuracy ±${"%.1f".format(Locale.US, event.sample.accuracyMeters)}m • Speed ${"%.1f".format(Locale.US, event.sample.speedKmh)} km/h",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-
-                            if (event.deliveries.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(GeoSpacing.xs))
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    event.deliveries.forEach { delivery ->
-                                        val (tone, icon) = when (delivery.status) {
-                                            DeliveryStatus.SUCCESS -> StatusTone.SUCCESS to GeoIcons.Success
-                                            DeliveryStatus.FAILED -> StatusTone.ERROR to GeoIcons.Error
-                                            DeliveryStatus.RETRYING -> StatusTone.WARNING to GeoIcons.Clock
-                                            DeliveryStatus.SKIPPED_FILTER -> StatusTone.NEUTRAL to GeoIcons.Filter
+                                if (event.deliveries.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+                                        verticalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+                                    ) {
+                                        event.deliveries.forEach { delivery ->
+                                            val (tone, icon) = when (delivery.status) {
+                                                DeliveryStatus.SUCCESS -> StatusTone.SUCCESS to GeoIcons.Success
+                                                DeliveryStatus.FAILED -> StatusTone.ERROR to GeoIcons.Error
+                                                DeliveryStatus.RETRYING -> StatusTone.WARNING to GeoIcons.Clock
+                                                DeliveryStatus.SKIPPED_FILTER -> StatusTone.NEUTRAL to GeoIcons.Filter
+                                            }
+                                            GeoStatusBadge(
+                                                label = delivery.destinationName,
+                                                tone = tone,
+                                                iconRes = icon,
+                                            )
                                         }
-                                        GeoStatusBadge(
-                                            label = delivery.destinationName,
-                                            tone = tone,
-                                            iconRes = icon,
-                                        )
                                     }
                                 }
                             }
+                        }
+                        item {
+                            Spacer(modifier = Modifier.height(GeoSpacing.md))
                         }
                     }
                 }
@@ -264,13 +292,14 @@ fun HistoryContent(
 @Composable
 private fun EventDetailDialog(
     event: LocationEventWithDeliveries,
+    onGenerateCardImage: () -> Unit,
     onCopyCoordinates: () -> Unit,
     onShareLocation: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(28.dp),
         title = {
             Text(
                 text = "Location Event #${event.id}",
@@ -282,7 +311,7 @@ private fun EventDetailDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
             ) {
                 Text(
                     text = TemplateFormatter.formatTimestamp(event.sample.timestampMillis),
@@ -300,6 +329,13 @@ private fun EventDetailDialog(
                         "Provider: ${event.sample.provider}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                GeoPrimaryButton(
+                    text = "Generate Image Card",
+                    onClick = onGenerateCardImage,
+                    iconRes = GeoIcons.Image,
+                    modifier = Modifier.fillMaxWidth(),
                 )
 
                 Row(
@@ -321,22 +357,27 @@ private fun EventDetailDialog(
                 }
 
                 if (event.deliveries.isNotEmpty()) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    )
                     Text(
                         text = "Destination Deliveries",
                         style = MaterialTheme.typography.titleSmall,
                     )
                     event.deliveries.forEach { d ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             DestinationIconBadge(
                                 type = d.destinationType,
-                                containerSize = 32.dp,
+                                containerSize = 36.dp,
                                 iconSize = 18.dp,
                             )
-                            Spacer(modifier = Modifier.width(GeoSpacing.xs))
+                            Spacer(modifier = Modifier.width(GeoSpacing.sm))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "${d.destinationName} (${d.attemptCount} try)",
@@ -370,7 +411,7 @@ private fun EventDetailDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, shape = CircleShape) {
                 Text("Close")
             }
         },

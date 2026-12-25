@@ -1,5 +1,8 @@
 package dev.geopulse.app.data.network
 
+import dev.geopulse.app.data.media.AndroidCoordinateCardRenderer
+import dev.geopulse.app.domain.location.CoordinateCardRenderer
+import dev.geopulse.app.domain.location.CoordinateImageCard
 import dev.geopulse.app.domain.location.FilterDecision
 import dev.geopulse.app.domain.location.TemplateFormatter
 import dev.geopulse.app.domain.model.DeliveryRecord
@@ -52,7 +55,29 @@ class DefaultDestinationDispatcher @Inject constructor(
     private val mqttPublisher: MqttPublisher,
     private val emailSmtpSender: EmailSmtpSender,
     private val retryDelayStrategy: RetryDelayStrategy,
+    private val coordinateCardRenderer: CoordinateCardRenderer,
 ) {
+    constructor(
+        destinationRepository: DestinationRepository,
+        settingsRepository: SettingsRepository,
+        historyRepository: LocationHistoryRepository,
+        diagnosticsRepository: DiagnosticsRepository,
+        httpClients: HttpDestinationClients,
+        mqttPublisher: MqttPublisher,
+        emailSmtpSender: EmailSmtpSender,
+        retryDelayStrategy: RetryDelayStrategy,
+    ) : this(
+        destinationRepository = destinationRepository,
+        settingsRepository = settingsRepository,
+        historyRepository = historyRepository,
+        diagnosticsRepository = diagnosticsRepository,
+        httpClients = httpClients,
+        mqttPublisher = mqttPublisher,
+        emailSmtpSender = emailSmtpSender,
+        retryDelayStrategy = retryDelayStrategy,
+        coordinateCardRenderer = AndroidCoordinateCardRenderer(),
+    )
+
     private val lastDispatchedSampleByDestination = ConcurrentHashMap<String, LocationSample>()
 
     suspend fun dispatchSample(
@@ -71,6 +96,13 @@ class DefaultDestinationDispatcher @Inject constructor(
                 deliveredCount = 0,
                 failedCount = 0,
                 skippedCount = 0,
+            )
+        }
+
+        val sharedImageCard by lazy {
+            coordinateCardRenderer.renderCard(
+                sample = effectiveSample,
+                mode = mode,
             )
         }
 
@@ -99,11 +131,19 @@ class DefaultDestinationDispatcher @Inject constructor(
                     )
 
                     FilterDecision.Allowed -> {
+                        val imageForDest = if (destination.effectiveIncludeCoordinateImage &&
+                            destination.config !is DestinationConfig.Slack
+                        ) {
+                            sharedImageCard
+                        } else {
+                            null
+                        }
                         val delivered = sendWithExponentialBackoff(
                             destination = destination,
                             sample = effectiveSample,
                             mode = mode,
                             eventId = eventId,
+                            imageCard = imageForDest,
                         )
                         if (delivered.status == DeliveryStatus.SUCCESS) {
                             lastDispatchedSampleByDestination[destination.id] = effectiveSample
@@ -140,7 +180,18 @@ class DefaultDestinationDispatcher @Inject constructor(
         )
         val sample = if (config.includeBatteryTelemetry) rawSample else rawSample.copy(batteryPercent = null)
         val formatted = TemplateFormatter.formatMessage(destination.messageTemplate, sample, TriggerMode.ONE_TIME)
-        val result = dispatchSingleAttempt(destination, sample, TriggerMode.ONE_TIME, "[TEST] $formatted")
+        val imageForDest = if (destination.effectiveIncludeCoordinateImage &&
+            destination.config !is DestinationConfig.Slack
+        ) {
+            coordinateCardRenderer.renderCard(
+                sample = sample,
+                mode = TriggerMode.ONE_TIME,
+                subtitle = destination.name,
+            )
+        } else {
+            null
+        }
+        val result = dispatchSingleAttempt(destination, sample, TriggerMode.ONE_TIME, "[TEST] $formatted", imageForDest)
         destinationRepository.recordTestOutcome(
             id = destination.id,
             success = result.success,
@@ -169,6 +220,7 @@ class DefaultDestinationDispatcher @Inject constructor(
         sample: LocationSample,
         mode: TriggerMode,
         eventId: Long,
+        imageCard: CoordinateImageCard?,
         maxAttempts: Int = 3,
     ): DeliveryRecord {
         val formatted = TemplateFormatter.formatMessage(destination.messageTemplate, sample, mode)
@@ -178,7 +230,7 @@ class DefaultDestinationDispatcher @Inject constructor(
             if (attempt > 1) {
                 retryDelayStrategy.delayBeforeAttempt(attempt - 1)
             }
-            lastResult = dispatchSingleAttempt(destination, sample, mode, formatted)
+            lastResult = dispatchSingleAttempt(destination, sample, mode, formatted, imageCard)
             if (lastResult.success || !lastResult.retryable) {
                 if (!lastResult.success) {
                     diagnosticsRepository.log(
@@ -224,13 +276,19 @@ class DefaultDestinationDispatcher @Inject constructor(
         sample: LocationSample,
         mode: TriggerMode,
         formattedMessage: String,
+        imageCard: CoordinateImageCard?,
     ): HttpDispatchResult = when (val cfg = destination.config) {
-        is DestinationConfig.Telegram -> httpClients.sendTelegram(cfg, sample, formattedMessage)
-        is DestinationConfig.Discord -> httpClients.sendDiscord(cfg, sample, mode, formattedMessage)
-        is DestinationConfig.Slack -> httpClients.sendSlack(cfg, sample, formattedMessage)
-        is DestinationConfig.GenericWebhook -> httpClients.sendGenericWebhook(cfg, sample, mode, formattedMessage)
-        is DestinationConfig.EmailSmtp -> emailSmtpSender.send(cfg, sample, formattedMessage)
-        is DestinationConfig.Mqtt -> mqttPublisher.publish(cfg, sample, mode, formattedMessage)
+        is DestinationConfig.Telegram -> httpClients.sendTelegram(cfg, sample, formattedMessage, imageCard)
+        is DestinationConfig.Discord -> httpClients.sendDiscord(cfg, sample, mode, formattedMessage, imageCard)
+        is DestinationConfig.Slack -> httpClients.sendSlack(
+            config = cfg,
+            sample = sample,
+            formattedMessage = formattedMessage,
+            useRichBlockLayout = destination.effectiveIncludeCoordinateImage,
+        )
+        is DestinationConfig.GenericWebhook -> httpClients.sendGenericWebhook(cfg, sample, mode, formattedMessage, imageCard)
+        is DestinationConfig.EmailSmtp -> emailSmtpSender.send(cfg, sample, formattedMessage, imageCard)
+        is DestinationConfig.Mqtt -> mqttPublisher.publish(cfg, sample, mode, formattedMessage, imageCard)
     }
 }
 

@@ -2,6 +2,8 @@ package dev.geopulse.app.fakes
 
 import dev.geopulse.app.data.crypto.SecretCipher
 import dev.geopulse.app.data.network.RetryDelayStrategy
+import dev.geopulse.app.domain.location.CoordinateCardRenderer
+import dev.geopulse.app.domain.location.CoordinateImageCard
 import dev.geopulse.app.domain.location.LocationClient
 import dev.geopulse.app.domain.location.TrackingController
 import dev.geopulse.app.domain.model.DeliveryRecord
@@ -29,6 +31,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+
+class FakeCoordinateCardRenderer : CoordinateCardRenderer {
+    val renderCount = AtomicLong(0)
+
+    override fun renderCard(
+        sample: LocationSample,
+        mode: TriggerMode,
+        trail: List<LocationSample>,
+        subtitle: String?,
+    ): CoordinateImageCard {
+        renderCount.incrementAndGet()
+        val syntheticPng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01, 0x02)
+        return CoordinateImageCard(
+            pngBytes = syntheticPng,
+            width = CoordinateImageCard.WIDTH,
+            height = CoordinateImageCard.HEIGHT,
+            fileName = CoordinateImageCard.DEFAULT_FILENAME,
+        )
+    }
+}
 
 class FakeSecretCipher : SecretCipher {
     override fun encrypt(plaintext: String): String =

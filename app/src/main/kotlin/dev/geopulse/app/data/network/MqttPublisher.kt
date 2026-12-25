@@ -1,10 +1,12 @@
 package dev.geopulse.app.data.network
 
+import dev.geopulse.app.domain.location.CoordinateImageCard
 import dev.geopulse.app.domain.model.DestinationConfig
 import dev.geopulse.app.domain.model.LocationSample
 import dev.geopulse.app.domain.model.TriggerMode
 import java.nio.charset.StandardCharsets
 import java.time.Instant
+import java.util.Base64
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,6 +29,7 @@ class MqttPublisher @Inject constructor() {
         sample: LocationSample,
         mode: TriggerMode,
         formattedMessage: String,
+        imageCard: CoordinateImageCard? = null,
     ): HttpDispatchResult = withContext(Dispatchers.IO) {
         val broker = config.brokerUrl.trim()
         val topic = config.topic.trim()
@@ -66,6 +69,11 @@ class MqttPublisher @Inject constructor() {
                 timestampMillis = sample.timestampMillis,
                 timestampIso = Instant.ofEpochMilli(sample.timestampMillis).toString(),
                 googleMapsUrl = sample.googleMapsUrl,
+                coordinateImageBase64 = imageCard?.let { Base64.getEncoder().encodeToString(it.pngBytes) },
+                coordinateImageMimeType = imageCard?.let { "image/png" },
+                coordinateImageFilename = imageCard?.fileName,
+                coordinateImageWidth = imageCard?.width,
+                coordinateImageHeight = imageCard?.height,
             )
             val message = MqttMessage(json.encodeToString(payload).toByteArray(StandardCharsets.UTF_8)).apply {
                 qos = config.qos.coerceIn(0, 2)

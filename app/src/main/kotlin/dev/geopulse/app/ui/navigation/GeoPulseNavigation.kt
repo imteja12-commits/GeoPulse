@@ -22,6 +22,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -200,6 +201,10 @@ fun GeoPulseAppShell(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             CenterAlignedTopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (currentRoute == DashboardRoute) {
@@ -244,13 +249,16 @@ fun GeoPulseAppShell(
         },
         bottomBar = {
             if (isTopLevel) {
-                NavigationBar {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    tonalElevation = 0.dp,
+                ) {
                     TOP_LEVEL_ROUTES.forEach { route ->
                         val selected = route == topLevelBackStack.topLevelKey
                         val label = when (route) {
                             DashboardRoute -> "Home"
                             MapRoute -> "Map"
-                            IntegrationsRoute -> "Integrations"
+                            IntegrationsRoute -> "Routes"
                             HistoryRoute -> "History"
                             SettingsRoute -> "Settings"
                         }

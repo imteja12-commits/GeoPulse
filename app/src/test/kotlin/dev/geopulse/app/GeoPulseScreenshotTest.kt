@@ -1,23 +1,28 @@
 package dev.geopulse.app
 
+import android.graphics.BitmapFactory
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.geopulse.app.data.media.AndroidCoordinateCardRenderer
 import dev.geopulse.app.domain.model.DeliveryRecord
 import dev.geopulse.app.domain.model.DeliveryStatus
 import dev.geopulse.app.domain.model.Destination
@@ -33,9 +38,11 @@ import dev.geopulse.app.domain.model.TrackingState
 import dev.geopulse.app.domain.model.TrackingStatus
 import dev.geopulse.app.domain.model.TriggerMode
 import dev.geopulse.app.fakes.sampleGps
+import dev.geopulse.app.ui.components.CoordinateCardPreviewSheetContent
 import dev.geopulse.app.ui.components.GeoIcons
 import dev.geopulse.app.ui.components.GeoVectorIcon
 import dev.geopulse.app.ui.navigation.DashboardRoute
+import dev.geopulse.app.ui.navigation.IntegrationsRoute
 import dev.geopulse.app.ui.navigation.TOP_LEVEL_ROUTES
 import dev.geopulse.app.ui.permissions.PermissionStatusSnapshot
 import dev.geopulse.app.ui.screens.dashboard.DashboardContent
@@ -448,6 +455,31 @@ class GeoPulseScreenshotTest {
         }
     }
 
+    @Test
+    fun capture16_coordinate_card_sheet() = capture("16_coordinate_card_sheet", dark = false) {
+        val sample = sampleGps().copy(batteryPercent = null)
+        val card = AndroidCoordinateCardRenderer().renderCard(
+            sample = sample,
+            mode = TriggerMode.PERIODIC,
+            trail = sampleTrail,
+        )
+        val bitmap = BitmapFactory.decodeByteArray(card.pngBytes, 0, card.pngBytes.size)!!.asImageBitmap()
+        androidx.compose.material3.Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            CoordinateCardPreviewSheetContent(
+                sample = sample,
+                card = card,
+                previewBitmap = bitmap,
+                onShareImage = {},
+                onSaveToPhotos = {},
+                onCopyCoordinates = {},
+                onDismiss = {},
+                modifier = Modifier.padding(top = 24.dp, bottom = 16.dp),
+            )
+        }
+    }
+
     private fun capture(
         name: String,
         dark: Boolean,
@@ -482,6 +514,10 @@ class GeoPulseScreenshotTest {
         Scaffold(
             topBar = {
                 CenterAlignedTopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
                     title = { Text(title) },
                     navigationIcon = {
                         if (selectedIndex < 0) {
@@ -497,10 +533,14 @@ class GeoPulseScreenshotTest {
             },
             bottomBar = {
                 if (selectedIndex >= 0) {
-                    NavigationBar {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        tonalElevation = 0.dp,
+                    ) {
                         TOP_LEVEL_ROUTES.forEachIndexed { idx, route ->
                             val label = when (route) {
                                 DashboardRoute -> "Home"
+                                IntegrationsRoute -> "Routes"
                                 else -> route.title.replace("Live ", "")
                             }
                             NavigationBarItem(
@@ -510,7 +550,7 @@ class GeoPulseScreenshotTest {
                                 label = {
                                     Text(
                                         text = label,
-                                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

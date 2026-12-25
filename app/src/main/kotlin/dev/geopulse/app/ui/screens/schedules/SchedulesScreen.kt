@@ -9,11 +9,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -44,6 +45,7 @@ import dev.geopulse.app.ui.components.GeoIcons
 import dev.geopulse.app.ui.components.GeoOutlinedButton
 import dev.geopulse.app.ui.components.GeoOutlinedTextField
 import dev.geopulse.app.ui.components.GeoPrimaryButton
+import dev.geopulse.app.ui.components.GeoResponsiveContainer
 import dev.geopulse.app.ui.components.GeoSectionHeader
 import dev.geopulse.app.ui.components.GeoStatusBadge
 import dev.geopulse.app.ui.components.GeoSwitchRow
@@ -159,194 +161,206 @@ fun SchedulesContent(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onOpenNewSchedule,
+                shape = CircleShape,
                 icon = { GeoVectorIcon(resId = GeoIcons.Plus, contentDescription = null, size = 18.dp) },
                 text = { Text("New Schedule") },
             )
         },
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(
-                start = GeoSpacing.md,
-                end = GeoSpacing.md,
-                top = GeoSpacing.md,
-                bottom = 96.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(GeoSpacing.md),
-        ) {
-            item {
-                GeoCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    GeoSwitchRow(
-                        title = "Enable Periodic Tracking",
-                        subtitle = "Runs a visible foreground location service at your configured interval.",
-                        checked = periodicEnabled,
-                        onCheckedChange = { periodicEnabled = it },
-                        iconRes = GeoIcons.Clock,
-                    )
-
-                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
-
-                    Text(
-                        text = "Interval: ${parsedInterval ?: "—"} min",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Slider(
-                        value = sliderValue,
-                        onValueChange = { intervalText = it.roundToInt().toString() },
-                        valueRange = 1f..120f,
-                        steps = 23,
-                    )
-
-                    GeoOutlinedTextField(
-                        value = intervalText,
-                        onValueChange = { intervalText = it.filter { ch -> ch.isDigit() } },
-                        label = "Update interval (minutes)",
-                        placeholder = "5",
-                        errorText = intervalError,
-                        leadingIconRes = GeoIcons.Clock,
-                        keyboardType = KeyboardType.Number,
-                        allowClear = false,
-                    )
-
-                    Spacer(modifier = Modifier.height(GeoSpacing.xs))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
-                    ) {
-                        GeoOutlinedTextField(
-                            value = minDistanceText,
-                            onValueChange = { minDistanceText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                            label = "Min distance (m)",
-                            placeholder = "0",
-                            errorText = distError,
-                            keyboardType = KeyboardType.Decimal,
-                            allowClear = false,
-                            modifier = Modifier.weight(1f),
-                        )
-                        GeoOutlinedTextField(
-                            value = minSpeedText,
-                            onValueChange = { minSpeedText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                            label = "Min speed (km/h)",
-                            placeholder = "0",
-                            errorText = speedError,
-                            keyboardType = KeyboardType.Decimal,
-                            allowClear = false,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(GeoSpacing.xs))
-
-                    GeoSwitchRow(
-                        title = "High-Accuracy GPS",
-                        subtitle = "Uses GPS + Wi-Fi + cell fusion. Disable for balanced battery mode.",
-                        checked = highAccuracy,
-                        onCheckedChange = { highAccuracy = it },
-                        iconRes = GeoIcons.Satellite,
-                    )
-
-                    Spacer(modifier = Modifier.height(GeoSpacing.xs))
-
-                    Text(
-                        text = "Next trigger preview: $previewNextTrigger",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    Spacer(modifier = Modifier.height(GeoSpacing.md))
-
-                    GeoPrimaryButton(
-                        text = "Save Schedule",
-                        onClick = {
-                            if (intervalError == null && distError == null && speedError == null) {
-                                onSaveConfig(
-                                    periodicEnabled,
-                                    parsedInterval!!,
-                                    parsedDist!!,
-                                    parsedSpeed!!,
-                                    highAccuracy,
-                                )
-                            }
-                        },
-                        enabled = intervalError == null && distError == null && speedError == null,
-                        iconRes = GeoIcons.Check,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-
-            item {
-                GeoSectionHeader(
-                    title = "Saved Schedules",
-                    subtitle = "Preset tracking profiles you can start on demand",
-                )
-            }
-
-            if (uiState.schedules.isEmpty()) {
+        GeoResponsiveContainer(modifier = Modifier.padding(innerPadding)) { responsiveModifier ->
+            LazyColumn(
+                modifier = responsiveModifier,
+                contentPadding = PaddingValues(
+                    start = GeoSpacing.screenHorizontal,
+                    end = GeoSpacing.screenHorizontal,
+                    top = GeoSpacing.screenVertical,
+                    bottom = GeoSpacing.fabBottomInset,
+                ),
+                verticalArrangement = Arrangement.spacedBy(GeoSpacing.sectionGap),
+            ) {
                 item {
-                    GeoEmptyStateView(
-                        iconRes = GeoIcons.Clock,
-                        title = "No saved presets yet",
-                        description = "Create preset intervals (for example, Commute 5 min or Hike 15 min) with the New Schedule button.",
-                        actionText = "Create Preset",
-                        actionIconRes = GeoIcons.Plus,
-                        onAction = onOpenNewSchedule,
-                    )
-                }
-            } else {
-                items(uiState.schedules, key = { it.id }) { item ->
-                    GeoCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.label,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "Every ${item.intervalMinutes} min • Min move ${item.minDistanceMeters.toInt()} m • " +
-                                        if (item.highAccuracy) "High accuracy" else "Balanced",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Switch(
-                                checked = item.enabled,
-                                onCheckedChange = { onToggleSchedule(item, it) },
-                            )
-                        }
+                    GeoCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                        GeoSwitchRow(
+                            title = "Enable Periodic Tracking",
+                            subtitle = "Runs a visible foreground location service at your configured interval.",
+                            checked = periodicEnabled,
+                            onCheckedChange = { periodicEnabled = it },
+                            iconRes = GeoIcons.Clock,
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = GeoSpacing.sm),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        )
+
+                        Text(
+                            text = "Interval: ${parsedInterval ?: "—"} min",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(modifier = Modifier.height(GeoSpacing.xxs))
+                        Slider(
+                            value = sliderValue,
+                            onValueChange = { intervalText = it.roundToInt().toString() },
+                            valueRange = 1f..120f,
+                            steps = 23,
+                        )
+
+                        Spacer(modifier = Modifier.height(GeoSpacing.xs))
+
+                        GeoOutlinedTextField(
+                            value = intervalText,
+                            onValueChange = { intervalText = it.filter { ch -> ch.isDigit() } },
+                            label = "Update interval (minutes)",
+                            placeholder = "5",
+                            errorText = intervalError,
+                            leadingIconRes = GeoIcons.Clock,
+                            keyboardType = KeyboardType.Number,
+                            allowClear = false,
+                        )
+
                         Spacer(modifier = Modifier.height(GeoSpacing.sm))
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
-                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
                         ) {
-                            GeoTonalButton(
-                                text = "Start Profile",
-                                onClick = { onActivateSchedule(item) },
-                                iconRes = GeoIcons.Play,
+                            GeoOutlinedTextField(
+                                value = minDistanceText,
+                                onValueChange = { minDistanceText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                label = "Min distance (m)",
+                                placeholder = "0",
+                                errorText = distError,
+                                keyboardType = KeyboardType.Decimal,
+                                allowClear = false,
                                 modifier = Modifier.weight(1f),
                             )
-                            GeoStatusBadge(
-                                label = if (item.enabled) "Active" else "Paused",
-                                tone = if (item.enabled) StatusTone.SUCCESS else StatusTone.NEUTRAL,
+                            GeoOutlinedTextField(
+                                value = minSpeedText,
+                                onValueChange = { minSpeedText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                label = "Min speed (km/h)",
+                                placeholder = "0",
+                                errorText = speedError,
+                                keyboardType = KeyboardType.Decimal,
+                                allowClear = false,
+                                modifier = Modifier.weight(1f),
                             )
-                            IconButton(onClick = { onDeleteSchedule(item) }) {
-                                GeoVectorIcon(
-                                    resId = GeoIcons.Delete,
-                                    contentDescription = "Delete schedule ${item.label}",
-                                    size = 18.dp,
-                                    tint = MaterialTheme.colorScheme.error,
+                        }
+
+                        Spacer(modifier = Modifier.height(GeoSpacing.xs))
+
+                        GeoSwitchRow(
+                            title = "High-Accuracy GPS",
+                            subtitle = "Uses GPS + Wi-Fi + cell fusion. Disable for balanced battery mode.",
+                            checked = highAccuracy,
+                            onCheckedChange = { highAccuracy = it },
+                            iconRes = GeoIcons.Satellite,
+                        )
+
+                        Spacer(modifier = Modifier.height(GeoSpacing.xs))
+
+                        Text(
+                            text = "Next trigger preview: $previewNextTrigger",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        Spacer(modifier = Modifier.height(GeoSpacing.md))
+
+                        GeoPrimaryButton(
+                            text = "Save Schedule",
+                            onClick = {
+                                if (intervalError == null && distError == null && speedError == null) {
+                                    onSaveConfig(
+                                        periodicEnabled,
+                                        parsedInterval!!,
+                                        parsedDist!!,
+                                        parsedSpeed!!,
+                                        highAccuracy,
+                                    )
+                                }
+                            },
+                            enabled = intervalError == null && distError == null && speedError == null,
+                            iconRes = GeoIcons.Check,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
+                item {
+                    GeoSectionHeader(
+                        title = "Saved Schedules",
+                        subtitle = "Preset tracking profiles you can start on demand",
+                    )
+                }
+
+                if (uiState.schedules.isEmpty()) {
+                    item {
+                        GeoEmptyStateView(
+                            iconRes = GeoIcons.Clock,
+                            title = "No saved presets yet",
+                            description = "Create preset intervals (for example, Commute 5 min or Hike 15 min) with the New Schedule button.",
+                            actionText = "Create Preset",
+                            actionIconRes = GeoIcons.Plus,
+                            onAction = onOpenNewSchedule,
+                        )
+                    }
+                } else {
+                    items(uiState.schedules, key = { it.id }) { item ->
+                        GeoCard {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+                                    ) {
+                                        Text(
+                                            text = item.label,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        GeoStatusBadge(
+                                            label = if (item.enabled) "Active" else "Paused",
+                                            tone = if (item.enabled) StatusTone.SUCCESS else StatusTone.NEUTRAL,
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Every ${item.intervalMinutes} min • Min move ${item.minDistanceMeters.toInt()} m • " +
+                                            if (item.highAccuracy) "High accuracy" else "Balanced",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = item.enabled,
+                                    onCheckedChange = { onToggleSchedule(item, it) },
                                 )
+                            }
+                            Spacer(modifier = Modifier.height(GeoSpacing.md))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                GeoTonalButton(
+                                    text = "Start Profile",
+                                    onClick = { onActivateSchedule(item) },
+                                    iconRes = GeoIcons.Play,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(onClick = { onDeleteSchedule(item) }) {
+                                    GeoVectorIcon(
+                                        resId = GeoIcons.Delete,
+                                        contentDescription = "Delete schedule ${item.label}",
+                                        size = 20.dp,
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                }
                             }
                         }
                     }
@@ -371,8 +385,8 @@ private fun NewScheduleSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = GeoSpacing.md, vertical = GeoSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
+                .padding(horizontal = GeoSpacing.screenHorizontal, vertical = GeoSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(GeoSpacing.md),
         ) {
             Text(
                 text = "New Periodic Schedule",
@@ -410,7 +424,7 @@ private fun NewScheduleSheet(
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
             ) {
                 GeoOutlinedButton(
                     text = "Cancel",

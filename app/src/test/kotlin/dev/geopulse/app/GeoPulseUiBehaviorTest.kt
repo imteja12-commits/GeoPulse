@@ -80,6 +80,7 @@ class GeoPulseUiBehaviorTest {
     fun dashboard_triggersStartAndOneTimeActions() {
         var started = false
         var pinged = false
+        var cardOpened = false
         composeRule.setContent {
             GeoPulseTheme(forceReducedMotion = true) {
                 DashboardContent(
@@ -98,13 +99,16 @@ class GeoPulseUiBehaviorTest {
                     onOpenPrivacy = {},
                     onGrantPermission = {},
                     onOpenLocationSettings = {},
+                    onOpenCoordinateCard = { _, _ -> cardOpened = true },
                 )
             }
         }
 
         composeRule.onNodeWithText("37.422094, -122.083922").assertIsDisplayed()
+        composeRule.onNodeWithText("Image Card").performClick()
         composeRule.onNodeWithText("Start Tracking").performClick()
-        composeRule.onNodeWithText("Send One-Time Location").performClick()
+        composeRule.onNodeWithText("Send One-Time Fix").performClick()
+        assertTrue(cardOpened)
         assertTrue(started)
         assertTrue(pinged)
     }

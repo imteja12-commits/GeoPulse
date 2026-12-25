@@ -6,6 +6,7 @@
 
 # App models & Navigation 3 keys
 -keep class dev.geopulse.app.domain.model.** { *; }
+-keep class dev.geopulse.app.domain.location.** { *; }
 -keep class dev.geopulse.app.ui.navigation.** { *; }
 -keep class dev.geopulse.app.data.network.** { *; }
 
