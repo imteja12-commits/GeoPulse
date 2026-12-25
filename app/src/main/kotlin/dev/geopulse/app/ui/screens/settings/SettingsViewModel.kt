@@ -5,27 +5,35 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.geopulse.app.BuildConfig
 import dev.geopulse.app.domain.location.LocationClient
+import dev.geopulse.app.domain.location.MapSnapshotOutcome
+import dev.geopulse.app.domain.location.MapSnapshotRenderer
 import dev.geopulse.app.domain.location.TrackingController
 import dev.geopulse.app.domain.model.DiagnosticEntry
 import dev.geopulse.app.domain.model.DiagnosticLevel
+import dev.geopulse.app.domain.model.LocationSample
+import dev.geopulse.app.domain.model.MapSnapshotConfig
 import dev.geopulse.app.domain.model.ThemeMode
 import dev.geopulse.app.domain.model.TrackingConfig
 import dev.geopulse.app.domain.repository.DestinationRepository
 import dev.geopulse.app.domain.repository.DiagnosticsRepository
 import dev.geopulse.app.domain.repository.LocationHistoryRepository
+import dev.geopulse.app.domain.repository.MapSnapshotRepository
 import dev.geopulse.app.domain.repository.SettingsRepository
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class SettingsUiState(
     val config: TrackingConfig = TrackingConfig(),
+    val mapSnapshotConfig: MapSnapshotConfig = MapSnapshotConfig(),
     val diagnostics: List<DiagnosticEntry> = emptyList(),
     val selectedDiagnosticLevel: DiagnosticLevel? = null,
     val destinationCount: Int = 0,
@@ -42,7 +50,27 @@ class SettingsViewModel @Inject constructor(
     private val diagnosticsRepository: DiagnosticsRepository,
     private val trackingController: TrackingController,
     private val locationClient: LocationClient,
+    private val mapSnapshotRepository: MapSnapshotRepository,
+    private val mapSnapshotRenderer: MapSnapshotRenderer,
 ) : ViewModel() {
+
+    constructor(
+        settingsRepository: SettingsRepository,
+        destinationRepository: DestinationRepository,
+        historyRepository: LocationHistoryRepository,
+        diagnosticsRepository: DiagnosticsRepository,
+        trackingController: TrackingController,
+        locationClient: LocationClient,
+    ) : this(
+        settingsRepository = settingsRepository,
+        destinationRepository = destinationRepository,
+        historyRepository = historyRepository,
+        diagnosticsRepository = diagnosticsRepository,
+        trackingController = trackingController,
+        locationClient = locationClient,
+        mapSnapshotRepository = NoOpMapSnapshotRepository,
+        mapSnapshotRenderer = NoOpMapSnapshotRenderer,
+    )
 
     private val selectedDiagnosticLevel = MutableStateFlow<DiagnosticLevel?>(null)
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -50,14 +78,16 @@ class SettingsViewModel @Inject constructor(
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.trackingConfig,
+        mapSnapshotRepository.config,
         diagnosticsRepository.entries,
         selectedDiagnosticLevel,
         destinationRepository.destinations,
-    ) { cfg, logs, levelFilter, dests ->
+    ) { cfg, mapCfg, logs, levelFilter, dests ->
         val filteredLogs = if (levelFilter == null) logs else logs.filter { it.level == levelFilter }
         val key = BuildConfig.MAPS_API_KEY
         SettingsUiState(
             config = cfg,
+            mapSnapshotConfig = mapCfg,
             diagnostics = filteredLogs,
             selectedDiagnosticLevel = levelFilter,
             destinationCount = dests.size,
@@ -88,6 +118,22 @@ class SettingsViewModel @Inject constructor(
     fun setIncludeBatteryTelemetry(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.updateTrackingConfig { it.copy(includeBatteryTelemetry = enabled) }
+        }
+    }
+
+    fun acceptProminentDisclosure() {
+        viewModelScope.launch {
+            settingsRepository.updateTrackingConfig { it.copy(prominentDisclosureAccepted = true) }
+        }
+    }
+
+    fun saveMapSnapshotConfig(config: MapSnapshotConfig) {
+        viewModelScope.launch {
+            mapSnapshotRepository.saveConfig(config)
+            mapSnapshotRenderer.clearCache()
+            _events.tryEmit(
+                if (config.enabled) "Map snapshot settings encrypted & saved." else "Map snapshot disabled.",
+            )
         }
     }
 
@@ -127,8 +173,27 @@ class SettingsViewModel @Inject constructor(
             historyRepository.clearHistory()
             destinationRepository.clearAllDestinations()
             diagnosticsRepository.clearLogs()
+            mapSnapshotRepository.clearConfig()
+            mapSnapshotRenderer.clearCache()
             settingsRepository.resetAllSettings()
-            _events.tryEmit("All GeoPulse settings, destinations, and logs reset.")
+            _events.tryEmit("All GeoPulse settings, destinations, map keys, and logs reset.")
         }
     }
+}
+
+private object NoOpMapSnapshotRepository : MapSnapshotRepository {
+    override val config: Flow<MapSnapshotConfig> = flowOf(MapSnapshotConfig())
+    override suspend fun getSnapshotConfig(): MapSnapshotConfig = MapSnapshotConfig()
+    override suspend fun saveConfig(config: MapSnapshotConfig) {}
+    override suspend fun clearConfig() {}
+}
+
+private object NoOpMapSnapshotRenderer : MapSnapshotRenderer {
+    override suspend fun renderMapSnapshot(
+        sample: LocationSample,
+        mapConfig: MapSnapshotConfig,
+        trackingConfig: TrackingConfig,
+    ): MapSnapshotOutcome = MapSnapshotOutcome.Disabled()
+
+    override fun clearCache() {}
 }

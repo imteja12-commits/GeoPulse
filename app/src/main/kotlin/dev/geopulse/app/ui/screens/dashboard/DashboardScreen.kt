@@ -12,10 +12,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -241,12 +245,15 @@ fun DashboardContent(
         }
     }
 
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     GeoResponsiveContainer(modifier = modifier) { responsiveModifier ->
         LazyColumn(
             modifier = responsiveModifier,
             contentPadding = PaddingValues(
-                horizontal = GeoSpacing.screenHorizontal,
-                vertical = GeoSpacing.screenVertical,
+                start = GeoSpacing.screenHorizontal,
+                top = GeoSpacing.screenVertical,
+                end = GeoSpacing.screenHorizontal,
+                bottom = 80.dp + navBarBottom,
             ),
             verticalArrangement = Arrangement.spacedBy(GeoSpacing.sectionGap),
         ) {
@@ -298,7 +305,14 @@ fun DashboardContent(
             // Hero System Status Card
             item {
                 GeoCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight(),
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    contentPadding = PaddingValues(
+                        horizontal = GeoSpacing.cardPadding,
+                        vertical = 16.dp,
+                    ),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -381,30 +395,56 @@ fun DashboardContent(
                         )
                         Spacer(modifier = Modifier.height(GeoSpacing.md))
                         val isLargeScale = LocalDensity.current.fontScale >= 1.3f
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            maxItemsInEachRow = if (isLargeScale) 2 else 3,
-                        ) {
-                            GeoMetricTile(
-                                label = "Accuracy",
-                                value = "±${"%.1f".format(Locale.US, sample.accuracyMeters)} m",
-                                iconRes = GeoIcons.Crosshair,
-                                modifier = Modifier.weight(1f),
-                            )
-                            GeoMetricTile(
-                                label = "Speed",
-                                value = "${"%.1f".format(Locale.US, sample.speedKmh)} km/h",
-                                iconRes = GeoIcons.NavigationArrow,
-                                modifier = Modifier.weight(1f),
-                            )
-                            GeoMetricTile(
-                                label = "Next Fix",
-                                value = nextUpdateLabel,
-                                iconRes = GeoIcons.Clock,
-                                modifier = Modifier.weight(1f),
-                            )
+                        if (isLargeScale) {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                maxItemsInEachRow = 2,
+                            ) {
+                                GeoMetricTile(
+                                    label = "Acc.",
+                                    value = "±${"%.1f".format(Locale.US, sample.accuracyMeters)} m",
+                                    iconRes = GeoIcons.Crosshair,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GeoMetricTile(
+                                    label = "Speed",
+                                    value = "${"%.1f".format(Locale.US, sample.speedKmh)} km/h",
+                                    iconRes = GeoIcons.NavigationArrow,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GeoMetricTile(
+                                    label = "Next",
+                                    value = nextUpdateLabel,
+                                    iconRes = GeoIcons.Clock,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                GeoMetricTile(
+                                    label = "Acc.",
+                                    value = "±${"%.1f".format(Locale.US, sample.accuracyMeters)} m",
+                                    iconRes = GeoIcons.Crosshair,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GeoMetricTile(
+                                    label = "Speed",
+                                    value = "${"%.1f".format(Locale.US, sample.speedKmh)} km/h",
+                                    iconRes = GeoIcons.NavigationArrow,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GeoMetricTile(
+                                    label = "Next",
+                                    value = nextUpdateLabel,
+                                    iconRes = GeoIcons.Clock,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(GeoSpacing.sm))
                         Text(

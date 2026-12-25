@@ -11,11 +11,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import dev.geopulse.app.data.location.TrackingStateHolder
 import dev.geopulse.app.domain.model.ThemeMode
-import dev.geopulse.app.domain.model.TrackingConfig
 import dev.geopulse.app.domain.repository.SettingsRepository
 import dev.geopulse.app.ui.navigation.GeoPulseAppShell
 import dev.geopulse.app.ui.theme.GeoPulseTheme
@@ -35,6 +39,15 @@ class MainActivity : ComponentActivity() {
         splashScreen.setKeepOnScreenCondition { keepSplash }
 
         enableEdgeToEdge()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        applyImmersiveNavigationBar()
+        lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onResume(owner: LifecycleOwner) {
+                    applyImmersiveNavigationBar()
+                }
+            },
+        )
         setContent {
             val configOrNull by settingsRepository.trackingConfig.collectAsStateWithLifecycle(
                 initialValue = null,
@@ -67,6 +80,20 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyImmersiveNavigationBar()
+        }
+    }
+
+    private fun applyImmersiveNavigationBar() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.navigationBars())
         }
     }
 }

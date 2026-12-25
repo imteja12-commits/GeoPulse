@@ -26,7 +26,8 @@ class CoordinateCardRendererTest {
 
     @Test
     fun renderCard_producesValid1200x630PngWithTrailAndMetrics() {
-        val renderer = AndroidCoordinateCardRenderer()
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val renderer = AndroidCoordinateCardRenderer(context)
         val sample = sampleGps().copy(batteryPercent = null)
         val trail = listOf(
             sampleGps(37.4208, -122.0852, ts = 1_766_591_700_000L),
@@ -43,6 +44,7 @@ class CoordinateCardRendererTest {
 
         assertEquals(CoordinateImageCard.WIDTH, card.width)
         assertEquals(CoordinateImageCard.HEIGHT, card.height)
+        assertEquals(CoordinateImageCard.DEFAULT_FILENAME, card.fileName)
         assertTrue(card.pngBytes.size > 1_000)
         // PNG magic header: 89 50 4E 47 0D 0A 1A 0A
         assertEquals(0x89.toByte(), card.pngBytes[0])
@@ -54,6 +56,8 @@ class CoordinateCardRendererTest {
         assertNotNull(decoded)
         assertEquals(1200, decoded.width)
         assertEquals(630, decoded.height)
+        // Apple-minimal card interior white ground (#FFFFFF)
+        assertEquals(android.graphics.Color.WHITE, decoded.getPixel(36, 36))
     }
 
     @Test

@@ -28,16 +28,36 @@ android {
     applicationId = "dev.geopulse.app"
     minSdk = 31
     targetSdk = 36
-    versionCode = 2
-    versionName = "1.1.0"
+    versionCode = 3
+    versionName = "2.0.0"
 
     testInstrumentationRunner = "dev.geopulse.app.HiltTestRunner"
     manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey.ifBlank { "UNCONFIGURED" }
     buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
   }
 
+  signingConfigs {
+    val storePath = (findProperty("GEOPULSE_STORE_FILE") as String?)
+      ?: System.getenv("GEOPULSE_STORE_FILE")
+    if (!storePath.isNullOrBlank()) {
+      create("release") {
+        storeFile = file(storePath)
+        storePassword = (findProperty("GEOPULSE_STORE_PASSWORD") as String?)
+          ?: System.getenv("GEOPULSE_STORE_PASSWORD")
+          ?: ""
+        keyAlias = (findProperty("GEOPULSE_KEY_ALIAS") as String?)
+          ?: System.getenv("GEOPULSE_KEY_ALIAS")
+          ?: ""
+        keyPassword = (findProperty("GEOPULSE_KEY_PASSWORD") as String?)
+          ?: System.getenv("GEOPULSE_KEY_PASSWORD")
+          ?: ""
+      }
+    }
+  }
+
   buildTypes {
     release {
+      signingConfig = signingConfigs.findByName("release")
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

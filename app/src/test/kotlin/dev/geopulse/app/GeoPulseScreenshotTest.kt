@@ -458,7 +458,8 @@ class GeoPulseScreenshotTest {
     @Test
     fun capture16_coordinate_card_sheet() = capture("16_coordinate_card_sheet", dark = false) {
         val sample = sampleGps().copy(batteryPercent = null)
-        val card = AndroidCoordinateCardRenderer().renderCard(
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val card = AndroidCoordinateCardRenderer(context).renderCard(
             sample = sample,
             mode = TriggerMode.PERIODIC,
             trail = sampleTrail,
@@ -471,13 +472,112 @@ class GeoPulseScreenshotTest {
                 sample = sample,
                 card = card,
                 previewBitmap = bitmap,
-                onShareImage = {},
-                onSaveToPhotos = {},
+                onShareCard = {},
+                onSaveCard = {},
                 onCopyCoordinates = {},
                 onDismiss = {},
                 modifier = Modifier.padding(top = 24.dp, bottom = 16.dp),
             )
         }
+    }
+
+    @Test
+    fun capture17_coordinate_card_map_page_ready() = capture("17_coordinate_card_map_ready", dark = false) {
+        val sample = sampleGps().copy(batteryPercent = null)
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val card = AndroidCoordinateCardRenderer(context).renderCard(
+            sample = sample,
+            mode = TriggerMode.ONE_TIME,
+        )
+        val snapshotBitmap = BitmapFactory.decodeByteArray(card.pngBytes, 0, card.pngBytes.size)!!.asImageBitmap()
+        val syntheticMapBitmap = renderSyntheticSatelliteMapBitmap()
+        val mapBytes = java.io.ByteArrayOutputStream().use { bos ->
+            syntheticMapBitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bos)
+            bos.toByteArray()
+        }
+        val mapCard = dev.geopulse.app.domain.location.CoordinateImageCard(
+            pngBytes = mapBytes,
+            width = 1200,
+            height = 630,
+            fileName = dev.geopulse.app.domain.location.CoordinateImageCard.MAP_FILENAME,
+        )
+        androidx.compose.material3.Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            CoordinateCardPreviewSheetContent(
+                sample = sample,
+                card = card,
+                previewBitmap = snapshotBitmap,
+                mapState = dev.geopulse.app.ui.components.MapPreviewState.Ready(mapCard),
+                mapBitmap = syntheticMapBitmap.asImageBitmap(),
+                initialPage = 1,
+                onShareCard = {},
+                onSaveCard = {},
+                onCopyCoordinates = {},
+                onDismiss = {},
+                modifier = Modifier.padding(top = 24.dp, bottom = 16.dp),
+            )
+        }
+    }
+
+    @Test
+    fun capture18_coordinate_card_map_disabled_hint() = capture("18_coordinate_card_map_disabled", dark = false) {
+        val sample = sampleGps().copy(batteryPercent = null)
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val card = AndroidCoordinateCardRenderer(context).renderCard(sample = sample)
+        val snapshotBitmap = BitmapFactory.decodeByteArray(card.pngBytes, 0, card.pngBytes.size)!!.asImageBitmap()
+        androidx.compose.material3.Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            CoordinateCardPreviewSheetContent(
+                sample = sample,
+                card = card,
+                previewBitmap = snapshotBitmap,
+                mapState = dev.geopulse.app.ui.components.MapPreviewState.Disabled(),
+                initialPage = 1,
+                onShareCard = {},
+                onSaveCard = {},
+                onCopyCoordinates = {},
+                onDismiss = {},
+                modifier = Modifier.padding(top = 24.dp, bottom = 16.dp),
+            )
+        }
+    }
+
+    private fun renderSyntheticSatelliteMapBitmap(): android.graphics.Bitmap {
+        val bmp = android.graphics.Bitmap.createBitmap(1200, 630, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        c.drawColor(android.graphics.Color.parseColor("#182B24"))
+        val roadPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#314940")
+            strokeWidth = 14f
+        }
+        c.drawLine(0f, 180f, 1200f, 410f, roadPaint)
+        c.drawLine(420f, 0f, 760f, 630f, roadPaint)
+        c.drawLine(140f, 520f, 1080f, 110f, roadPaint.apply { strokeWidth = 8f })
+        val radiusPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb(60, 0, 180, 216)
+        }
+        c.drawCircle(600f, 315f, 88f, radiusPaint)
+        c.drawCircle(
+            600f,
+            315f,
+            88f,
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.parseColor("#00B4D8")
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = 3f
+            },
+        )
+        c.drawCircle(
+            600f,
+            315f,
+            18f,
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.parseColor("#22D3EE")
+            },
+        )
+        return bmp
     }
 
     private fun capture(
@@ -536,6 +636,7 @@ class GeoPulseScreenshotTest {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         tonalElevation = 0.dp,
+                        windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
                     ) {
                         TOP_LEVEL_ROUTES.forEachIndexed { idx, route ->
                             val label = when (route) {

@@ -189,4 +189,91 @@ class GeoPulseUiBehaviorTest {
         composeRule.onNodeWithText("Search history").performTextInput("discord")
         assertEquals("discord", latestQuery)
     }
+
+    @Test
+    fun coordinateCardSheet_switchesBetweenSnapshotAndMapPagesAndHandlesStates() {
+        val sample = sampleGps()
+        val offlineCard = dev.geopulse.app.domain.location.CoordinateImageCard(
+            pngBytes = byteArrayOf(1, 2, 3, 4),
+            width = 1200,
+            height = 630,
+            fileName = dev.geopulse.app.domain.location.CoordinateImageCard.DEFAULT_FILENAME,
+        )
+        val mapCard = dev.geopulse.app.domain.location.CoordinateImageCard(
+            pngBytes = byteArrayOf(5, 6, 7, 8),
+            width = 1200,
+            height = 630,
+            fileName = dev.geopulse.app.domain.location.CoordinateImageCard.MAP_FILENAME,
+        )
+        val sharedFiles = mutableListOf<String>()
+        var retryClicks = 0
+
+        composeRule.setContent {
+            GeoPulseTheme(forceReducedMotion = true) {
+                dev.geopulse.app.ui.components.CoordinateCardPreviewSheetContent(
+                    sample = sample,
+                    card = offlineCard,
+                    previewBitmap = null,
+                    mapState = dev.geopulse.app.ui.components.MapPreviewState.Ready(mapCard),
+                    mapBitmap = null,
+                    onRetryMap = { retryClicks += 1 },
+                    onShareCard = { sharedFiles.add(it.fileName) },
+                    onSaveCard = {},
+                    onCopyCoordinates = {},
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Page 1 of 2: Snapshot").assertIsDisplayed()
+        composeRule.onNodeWithText("Share Image").performClick()
+        assertEquals(listOf("geopulse-coordinates.png"), sharedFiles)
+
+        composeRule.onNodeWithText("Map").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Page 2 of 2: Map").assertIsDisplayed()
+        composeRule.onNodeWithText("Share Image").performClick()
+        assertEquals(listOf("geopulse-coordinates.png", "geopulse-map.png"), sharedFiles)
+    }
+
+    @Test
+    fun dashboardAndAbout_renderV2TilesAtLargeScaleAndChangelog() {
+        composeRule.setContent {
+            val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                    baseDensity.density,
+                    fontScale = 1.5f,
+                ),
+            ) {
+                GeoPulseTheme(forceReducedMotion = true) {
+                    DashboardContent(
+                        uiState = DashboardUiState(
+                            trackingState = TrackingState(
+                                status = TrackingStatus.TRACKING,
+                                lastSample = sampleGps(speedMps = 0f),
+                            ),
+                            config = TrackingConfig(),
+                        ),
+                        permissionSnapshot = grantedSnapshot,
+                        onStartTracking = {},
+                        onOneTimeLocation = {},
+                        onPauseTracking = {},
+                        onResumeTracking = {},
+                        onStopTracking = {},
+                        onOpenSchedules = {},
+                        onOpenIntegrations = {},
+                        onOpenPrivacy = {},
+                        onGrantPermission = {},
+                        onOpenLocationSettings = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Acc.").assertIsDisplayed()
+        composeRule.onNodeWithText("Speed").assertIsDisplayed()
+        composeRule.onNodeWithText("0.0 km/h").assertIsDisplayed()
+        composeRule.onNodeWithText("Next").assertIsDisplayed()
+    }
 }

@@ -5,6 +5,8 @@ import dev.geopulse.app.data.network.RetryDelayStrategy
 import dev.geopulse.app.domain.location.CoordinateCardRenderer
 import dev.geopulse.app.domain.location.CoordinateImageCard
 import dev.geopulse.app.domain.location.LocationClient
+import dev.geopulse.app.domain.location.MapSnapshotOutcome
+import dev.geopulse.app.domain.location.MapSnapshotRenderer
 import dev.geopulse.app.domain.location.TrackingController
 import dev.geopulse.app.domain.model.DeliveryRecord
 import dev.geopulse.app.domain.model.Destination
@@ -12,6 +14,7 @@ import dev.geopulse.app.domain.model.DiagnosticEntry
 import dev.geopulse.app.domain.model.DiagnosticLevel
 import dev.geopulse.app.domain.model.LocationEventWithDeliveries
 import dev.geopulse.app.domain.model.LocationSample
+import dev.geopulse.app.domain.model.MapSnapshotConfig
 import dev.geopulse.app.domain.model.ScheduleItem
 import dev.geopulse.app.domain.model.ThemeMode
 import dev.geopulse.app.domain.model.TrackingConfig
@@ -21,6 +24,7 @@ import dev.geopulse.app.domain.model.TriggerMode
 import dev.geopulse.app.domain.repository.DestinationRepository
 import dev.geopulse.app.domain.repository.DiagnosticsRepository
 import dev.geopulse.app.domain.repository.LocationHistoryRepository
+import dev.geopulse.app.domain.repository.MapSnapshotRepository
 import dev.geopulse.app.domain.repository.SettingsRepository
 import java.nio.charset.StandardCharsets
 import java.util.Base64
@@ -49,6 +53,58 @@ class FakeCoordinateCardRenderer : CoordinateCardRenderer {
             height = CoordinateImageCard.HEIGHT,
             fileName = CoordinateImageCard.DEFAULT_FILENAME,
         )
+    }
+}
+
+class FakeMapSnapshotRenderer(
+    var nextOutcomeProvider: ((LocationSample, MapSnapshotConfig, TrackingConfig) -> MapSnapshotOutcome)? = null,
+) : MapSnapshotRenderer {
+    val renderCount = AtomicLong(0)
+    val clearCount = AtomicLong(0)
+
+    override suspend fun renderMapSnapshot(
+        sample: LocationSample,
+        mapConfig: MapSnapshotConfig,
+        trackingConfig: TrackingConfig,
+    ): MapSnapshotOutcome {
+        renderCount.incrementAndGet()
+        nextOutcomeProvider?.let { return it(sample, mapConfig, trackingConfig) }
+        if (!mapConfig.isConfiguredAndEnabled) {
+            return MapSnapshotOutcome.Disabled(MapSnapshotConfig.DISABLED_HINT)
+        }
+        if (!trackingConfig.prominentDisclosureAccepted) {
+            return MapSnapshotOutcome.Disabled("Location disclosure required.")
+        }
+        val syntheticMapPng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x09, 0x0A)
+        return MapSnapshotOutcome.Ready(
+            CoordinateImageCard(
+                pngBytes = syntheticMapPng,
+                width = CoordinateImageCard.WIDTH,
+                height = CoordinateImageCard.HEIGHT,
+                fileName = CoordinateImageCard.MAP_FILENAME,
+            ),
+        )
+    }
+
+    override fun clearCache() {
+        clearCount.incrementAndGet()
+    }
+}
+
+class InMemoryMapSnapshotRepository(
+    initial: MapSnapshotConfig = MapSnapshotConfig(),
+) : MapSnapshotRepository {
+    private val _config = MutableStateFlow(initial)
+    override val config: Flow<MapSnapshotConfig> = _config
+
+    override suspend fun getSnapshotConfig(): MapSnapshotConfig = _config.value
+
+    override suspend fun saveConfig(config: MapSnapshotConfig) {
+        _config.value = config.copy(zoom = config.clampedZoom)
+    }
+
+    override suspend fun clearConfig() {
+        _config.value = MapSnapshotConfig()
     }
 }
 

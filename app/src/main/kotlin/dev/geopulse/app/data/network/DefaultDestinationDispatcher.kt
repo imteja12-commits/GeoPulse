@@ -4,6 +4,8 @@ import dev.geopulse.app.data.media.AndroidCoordinateCardRenderer
 import dev.geopulse.app.domain.location.CoordinateCardRenderer
 import dev.geopulse.app.domain.location.CoordinateImageCard
 import dev.geopulse.app.domain.location.FilterDecision
+import dev.geopulse.app.domain.location.MapSnapshotOutcome
+import dev.geopulse.app.domain.location.MapSnapshotRenderer
 import dev.geopulse.app.domain.location.TemplateFormatter
 import dev.geopulse.app.domain.model.DeliveryRecord
 import dev.geopulse.app.domain.model.DeliveryStatus
@@ -11,10 +13,13 @@ import dev.geopulse.app.domain.model.Destination
 import dev.geopulse.app.domain.model.DestinationConfig
 import dev.geopulse.app.domain.model.DiagnosticLevel
 import dev.geopulse.app.domain.model.LocationSample
+import dev.geopulse.app.domain.model.MapSnapshotConfig
+import dev.geopulse.app.domain.model.TrackingConfig
 import dev.geopulse.app.domain.model.TriggerMode
 import dev.geopulse.app.domain.repository.DestinationRepository
 import dev.geopulse.app.domain.repository.DiagnosticsRepository
 import dev.geopulse.app.domain.repository.LocationHistoryRepository
+import dev.geopulse.app.domain.repository.MapSnapshotRepository
 import dev.geopulse.app.domain.repository.SettingsRepository
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -23,7 +28,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class DispatchSummary(
     val eventId: Long,
@@ -56,6 +65,8 @@ class DefaultDestinationDispatcher @Inject constructor(
     private val emailSmtpSender: EmailSmtpSender,
     private val retryDelayStrategy: RetryDelayStrategy,
     private val coordinateCardRenderer: CoordinateCardRenderer,
+    private val mapSnapshotRepository: MapSnapshotRepository,
+    private val mapSnapshotRenderer: MapSnapshotRenderer,
 ) {
     constructor(
         destinationRepository: DestinationRepository,
@@ -66,6 +77,7 @@ class DefaultDestinationDispatcher @Inject constructor(
         mqttPublisher: MqttPublisher,
         emailSmtpSender: EmailSmtpSender,
         retryDelayStrategy: RetryDelayStrategy,
+        coordinateCardRenderer: CoordinateCardRenderer = AndroidCoordinateCardRenderer(),
     ) : this(
         destinationRepository = destinationRepository,
         settingsRepository = settingsRepository,
@@ -75,7 +87,9 @@ class DefaultDestinationDispatcher @Inject constructor(
         mqttPublisher = mqttPublisher,
         emailSmtpSender = emailSmtpSender,
         retryDelayStrategy = retryDelayStrategy,
-        coordinateCardRenderer = AndroidCoordinateCardRenderer(),
+        coordinateCardRenderer = coordinateCardRenderer,
+        mapSnapshotRepository = DisabledMapSnapshotRepository,
+        mapSnapshotRenderer = DisabledMapSnapshotRenderer,
     )
 
     private val lastDispatchedSampleByDestination = ConcurrentHashMap<String, LocationSample>()
@@ -99,11 +113,32 @@ class DefaultDestinationDispatcher @Inject constructor(
             )
         }
 
+        val mapConfig = mapSnapshotRepository.getSnapshotConfig()
         val sharedImageCard by lazy {
             coordinateCardRenderer.renderCard(
                 sample = effectiveSample,
                 mode = mode,
             )
+        }
+        val mapMutex = Mutex()
+        var cachedMapResolved = false
+        var cachedMapCard: CoordinateImageCard? = null
+
+        suspend fun resolveMapCardIfNeeded(destination: Destination): CoordinateImageCard? {
+            if (!destination.effectiveIncludeCoordinateImage) return null
+            if (!mapConfig.isConfiguredAndEnabled || !config.prominentDisclosureAccepted) return null
+            return mapMutex.withLock {
+                if (!cachedMapResolved) {
+                    cachedMapResolved = true
+                    cachedMapCard = when (
+                        val outcome = mapSnapshotRenderer.renderMapSnapshot(effectiveSample, mapConfig, config)
+                    ) {
+                        is MapSnapshotOutcome.Ready -> outcome.card
+                        else -> null
+                    }
+                }
+                cachedMapCard
+            }
         }
 
         val records = enabledDestinations.map { destination ->
@@ -138,12 +173,14 @@ class DefaultDestinationDispatcher @Inject constructor(
                         } else {
                             null
                         }
+                        val mapForDest = resolveMapCardIfNeeded(destination)
                         val delivered = sendWithExponentialBackoff(
                             destination = destination,
                             sample = effectiveSample,
                             mode = mode,
                             eventId = eventId,
                             imageCard = imageForDest,
+                            mapCard = mapForDest,
                         )
                         if (delivered.status == DeliveryStatus.SUCCESS) {
                             lastDispatchedSampleByDestination[destination.id] = effectiveSample
@@ -167,6 +204,7 @@ class DefaultDestinationDispatcher @Inject constructor(
 
     suspend fun testDestination(destination: Destination): DeliveryRecord {
         val config = settingsRepository.trackingConfig.first()
+        val mapConfig = mapSnapshotRepository.getSnapshotConfig()
         val rawSample = historyRepository.getLatestSample() ?: LocationSample(
             latitude = 37.4220936,
             longitude = -122.083922,
@@ -191,7 +229,25 @@ class DefaultDestinationDispatcher @Inject constructor(
         } else {
             null
         }
-        val result = dispatchSingleAttempt(destination, sample, TriggerMode.ONE_TIME, "[TEST] $formatted", imageForDest)
+        val mapForDest = if (destination.effectiveIncludeCoordinateImage &&
+            mapConfig.isConfiguredAndEnabled &&
+            config.prominentDisclosureAccepted
+        ) {
+            when (val outcome = mapSnapshotRenderer.renderMapSnapshot(sample, mapConfig, config)) {
+                is MapSnapshotOutcome.Ready -> outcome.card
+                else -> null
+            }
+        } else {
+            null
+        }
+        val result = dispatchSingleAttempt(
+            destination = destination,
+            sample = sample,
+            mode = TriggerMode.ONE_TIME,
+            formattedMessage = "[TEST] $formatted",
+            imageCard = imageForDest,
+            mapCard = mapForDest,
+        )
         destinationRepository.recordTestOutcome(
             id = destination.id,
             success = result.success,
@@ -221,6 +277,7 @@ class DefaultDestinationDispatcher @Inject constructor(
         mode: TriggerMode,
         eventId: Long,
         imageCard: CoordinateImageCard?,
+        mapCard: CoordinateImageCard?,
         maxAttempts: Int = 3,
     ): DeliveryRecord {
         val formatted = TemplateFormatter.formatMessage(destination.messageTemplate, sample, mode)
@@ -230,7 +287,7 @@ class DefaultDestinationDispatcher @Inject constructor(
             if (attempt > 1) {
                 retryDelayStrategy.delayBeforeAttempt(attempt - 1)
             }
-            lastResult = dispatchSingleAttempt(destination, sample, mode, formatted, imageCard)
+            lastResult = dispatchSingleAttempt(destination, sample, mode, formatted, imageCard, mapCard)
             if (lastResult.success || !lastResult.retryable) {
                 if (!lastResult.success) {
                     diagnosticsRepository.log(
@@ -277,24 +334,49 @@ class DefaultDestinationDispatcher @Inject constructor(
         mode: TriggerMode,
         formattedMessage: String,
         imageCard: CoordinateImageCard?,
+        mapCard: CoordinateImageCard?,
     ): HttpDispatchResult = when (val cfg = destination.config) {
-        is DestinationConfig.Telegram -> httpClients.sendTelegram(cfg, sample, formattedMessage, imageCard)
-        is DestinationConfig.Discord -> httpClients.sendDiscord(cfg, sample, mode, formattedMessage, imageCard)
+        is DestinationConfig.Telegram -> httpClients.sendTelegram(cfg, sample, formattedMessage, imageCard, mapCard)
+        is DestinationConfig.Discord -> httpClients.sendDiscord(cfg, sample, mode, formattedMessage, imageCard, mapCard)
         is DestinationConfig.Slack -> httpClients.sendSlack(
             config = cfg,
             sample = sample,
             formattedMessage = formattedMessage,
             useRichBlockLayout = destination.effectiveIncludeCoordinateImage,
+            mapCard = if (destination.effectiveIncludeCoordinateImage) mapCard else null,
         )
-        is DestinationConfig.GenericWebhook -> httpClients.sendGenericWebhook(cfg, sample, mode, formattedMessage, imageCard)
-        is DestinationConfig.EmailSmtp -> emailSmtpSender.send(cfg, sample, formattedMessage, imageCard)
-        is DestinationConfig.Mqtt -> mqttPublisher.publish(cfg, sample, mode, formattedMessage, imageCard)
+        is DestinationConfig.GenericWebhook -> httpClients.sendGenericWebhook(cfg, sample, mode, formattedMessage, imageCard, mapCard)
+        is DestinationConfig.EmailSmtp -> emailSmtpSender.send(cfg, sample, formattedMessage, imageCard, mapCard)
+        is DestinationConfig.Mqtt -> mqttPublisher.publish(cfg, sample, mode, formattedMessage, imageCard, mapCard)
     }
 }
 
 class ExponentialBackoffDelayStrategy : RetryDelayStrategy {
     override suspend fun delayBeforeAttempt(attemptIndex: Int) {
-        val backoffMs = 1_000L * (1L shl (attemptIndex - 1).coerceAtLeast(0))
-        delay(backoffMs.coerceAtMost(8_000L))
+        delay(backoffDelayMillis(attemptIndex))
     }
+
+    companion object {
+        fun backoffDelayMillis(attemptIndex: Int): Long {
+            val shift = (2 * (attemptIndex - 1)).coerceIn(0, 4)
+            return (1_000L shl shift).coerceAtMost(16_000L)
+        }
+    }
+}
+
+private object DisabledMapSnapshotRepository : MapSnapshotRepository {
+    override val config: Flow<MapSnapshotConfig> = flowOf(MapSnapshotConfig())
+    override suspend fun getSnapshotConfig(): MapSnapshotConfig = MapSnapshotConfig()
+    override suspend fun saveConfig(config: MapSnapshotConfig) {}
+    override suspend fun clearConfig() {}
+}
+
+private object DisabledMapSnapshotRenderer : MapSnapshotRenderer {
+    override suspend fun renderMapSnapshot(
+        sample: LocationSample,
+        mapConfig: MapSnapshotConfig,
+        trackingConfig: TrackingConfig,
+    ): MapSnapshotOutcome = MapSnapshotOutcome.Disabled()
+
+    override fun clearCache() {}
 }

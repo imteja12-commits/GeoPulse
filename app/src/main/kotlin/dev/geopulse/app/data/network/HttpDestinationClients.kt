@@ -60,9 +60,11 @@ data class GenericWebhookPayload(
     val timestampMillis: Long,
     val timestampIso: String,
     val googleMapsUrl: String,
-    val coordinateImageBase64: String? = null,
+    val cardImageBase64: String? = null,
+    val mapImageBase64: String? = null,
     val coordinateImageMimeType: String? = null,
     val coordinateImageFilename: String? = null,
+    val mapImageFilename: String? = null,
     val coordinateImageWidth: Int? = null,
     val coordinateImageHeight: Int? = null,
 )
@@ -84,6 +86,7 @@ class HttpDestinationClients(
         sample: LocationSample,
         formattedMessage: String,
         imageCard: CoordinateImageCard? = null,
+        mapCard: CoordinateImageCard? = null,
     ): HttpDispatchResult {
         val base = telegramBaseUrl.trimEnd('/')
         val token = config.botToken.trim()
@@ -109,43 +112,91 @@ class HttpDestinationClients(
                 },
             )
         }
+        val replyMarkupJson = json.encodeToString(JsonObject.serializer(), replyMarkup)
 
-        val primaryRes = if (imageCard != null) {
-            val multipart = MultipartBody.Builder()
-                .setType(MultipartBody.FORM)
-                .addFormDataPart("chat_id", chatId)
-                .addFormDataPart("caption", formattedMessage.take(1024))
-                .apply {
-                    if (config.parseMode.isNotBlank() && config.parseMode != "None") {
-                        addFormDataPart("parse_mode", config.parseMode)
-                    }
-                    addFormDataPart("reply_markup", json.encodeToString(JsonObject.serializer(), replyMarkup))
+        val primaryRes = when {
+            imageCard != null && mapCard != null -> {
+                val mediaArray = buildJsonArray {
+                    add(
+                        buildJsonObject {
+                            put("type", "photo")
+                            put("media", "attach://geopulse_coordinates")
+                            put("caption", formattedMessage.take(1024))
+                            if (config.parseMode.isNotBlank() && config.parseMode != "None") {
+                                put("parse_mode", config.parseMode)
+                            }
+                        },
+                    )
+                    add(
+                        buildJsonObject {
+                            put("type", "photo")
+                            put("media", "attach://geopulse_map")
+                        },
+                    )
                 }
-                .addFormDataPart(
-                    "photo",
-                    imageCard.fileName,
-                    imageCard.pngBytes.toRequestBody(pngMediaType),
+                val multipart = MultipartBody.Builder()
+                    .setType(MultipartBody.FORM)
+                    .addFormDataPart("chat_id", chatId)
+                    .addFormDataPart("media", json.encodeToString(mediaArray))
+                    .addFormDataPart("reply_markup", replyMarkupJson)
+                    .addFormDataPart(
+                        "geopulse_coordinates",
+                        imageCard.fileName,
+                        imageCard.pngBytes.toRequestBody(pngMediaType),
+                    )
+                    .addFormDataPart(
+                        "geopulse_map",
+                        mapCard.fileName,
+                        mapCard.pngBytes.toRequestBody(pngMediaType),
+                    )
+                    .build()
+
+                executePostRequest(
+                    url = "$base/bot$token/sendMediaGroup",
+                    body = multipart,
+                    successLabel = "Coordinate card and map album delivered",
                 )
-                .build()
-
-            executePostRequest(
-                url = "$base/bot$token/sendPhoto",
-                body = multipart,
-                successLabel = "Coordinate card photo delivered",
-            )
-        } else {
-            val messagePayload = buildJsonObject {
-                put("chat_id", chatId)
-                put("text", formattedMessage)
-                if (config.parseMode.isNotBlank() && config.parseMode != "None") {
-                    put("parse_mode", config.parseMode)
-                }
-                put("disable_web_page_preview", false)
             }
-            executePost(
-                url = "$base/bot$token/sendMessage",
-                jsonBody = json.encodeToString(JsonObject.serializer(), messagePayload),
-            )
+
+            imageCard != null -> {
+                val multipart = MultipartBody.Builder()
+                    .setType(MultipartBody.FORM)
+                    .addFormDataPart("chat_id", chatId)
+                    .addFormDataPart("caption", formattedMessage.take(1024))
+                    .apply {
+                        if (config.parseMode.isNotBlank() && config.parseMode != "None") {
+                            addFormDataPart("parse_mode", config.parseMode)
+                        }
+                        addFormDataPart("reply_markup", replyMarkupJson)
+                    }
+                    .addFormDataPart(
+                        "photo",
+                        imageCard.fileName,
+                        imageCard.pngBytes.toRequestBody(pngMediaType),
+                    )
+                    .build()
+
+                executePostRequest(
+                    url = "$base/bot$token/sendPhoto",
+                    body = multipart,
+                    successLabel = "Coordinate card photo delivered",
+                )
+            }
+
+            else -> {
+                val messagePayload = buildJsonObject {
+                    put("chat_id", chatId)
+                    put("text", formattedMessage)
+                    if (config.parseMode.isNotBlank() && config.parseMode != "None") {
+                        put("parse_mode", config.parseMode)
+                    }
+                    put("disable_web_page_preview", false)
+                }
+                executePost(
+                    url = "$base/bot$token/sendMessage",
+                    jsonBody = json.encodeToString(JsonObject.serializer(), messagePayload),
+                )
+            }
         }
 
         if (!primaryRes.success || !config.sendNativeLocationPin) {
@@ -163,10 +214,10 @@ class HttpDestinationClients(
             jsonBody = json.encodeToString(JsonObject.serializer(), locPayload),
         )
         return if (locRes.success) {
-            val detail = if (imageCard != null) {
-                "Coordinate card photo and Telegram location pin delivered"
-            } else {
-                "Message and Telegram location pin delivered"
+            val detail = when {
+                imageCard != null && mapCard != null -> "Media group album and Telegram location pin delivered"
+                imageCard != null -> "Coordinate card photo and Telegram location pin delivered"
+                else -> "Message and Telegram location pin delivered"
             }
             HttpDispatchResult(true, locRes.httpCode, detail, retryable = false)
         } else {
@@ -185,6 +236,7 @@ class HttpDestinationClients(
         mode: TriggerMode,
         formattedMessage: String,
         imageCard: CoordinateImageCard? = null,
+        mapCard: CoordinateImageCard? = null,
     ): HttpDispatchResult {
         val url = config.webhookUrl.trim()
         if (!url.startsWith("https://") && !isLocalTestUrl(url)) {
@@ -195,7 +247,7 @@ class HttpDestinationClients(
             "${CoordinateTextFormatter.formatCardinalLatitude(sample.latitude)} • " +
                 CoordinateTextFormatter.formatCardinalLongitude(sample.longitude)
 
-        val embed = buildJsonObject {
+        val primaryEmbed = buildJsonObject {
             put("title", config.embedTitle.ifBlank { "GeoPulse Location Update" })
             put("url", sample.googleMapsUrl)
             put("description", "$cardinalSummary\n[Open in Google Maps](${sample.googleMapsUrl})")
@@ -245,7 +297,22 @@ class HttpDestinationClients(
             put(
                 "embeds",
                 buildJsonArray {
-                    add(embed)
+                    add(primaryEmbed)
+                    if (imageCard != null && mapCard != null) {
+                        add(
+                            buildJsonObject {
+                                put("title", "Map Snapshot")
+                                put("url", sample.googleMapsUrl)
+                                put("color", 0x00B4D8)
+                                put(
+                                    "image",
+                                    buildJsonObject {
+                                        put("url", "attachment://${mapCard.fileName}")
+                                    },
+                                )
+                            },
+                        )
+                    }
                 },
             )
         }
@@ -260,11 +327,25 @@ class HttpDestinationClients(
                     imageCard.fileName,
                     imageCard.pngBytes.toRequestBody(pngMediaType),
                 )
+                .apply {
+                    if (mapCard != null) {
+                        addFormDataPart(
+                            "files[1]",
+                            mapCard.fileName,
+                            mapCard.pngBytes.toRequestBody(pngMediaType),
+                        )
+                    }
+                }
                 .build()
+            val label = if (mapCard != null) {
+                "Discord dual embeds with coordinate card and map snapshot delivered"
+            } else {
+                "Discord embed with coordinate card delivered"
+            }
             executePostRequest(
                 url = url,
                 body = multipart,
-                successLabel = "Discord embed with coordinate card delivered",
+                successLabel = label,
             )
         } else {
             executePost(url, jsonText)
@@ -276,6 +357,7 @@ class HttpDestinationClients(
         sample: LocationSample,
         formattedMessage: String,
         useRichBlockLayout: Boolean = true,
+        mapCard: CoordinateImageCard? = null,
     ): HttpDispatchResult {
         val url = config.webhookUrl.trim()
         if (!url.startsWith("https://") && !isLocalTestUrl(url)) {
@@ -327,9 +409,23 @@ class HttpDestinationClients(
                         add(
                             buildJsonObject {
                                 put("type", "section")
-                                put("text", slackMrkdwn(formattedMessage))
+                                put(
+                                    "text",
+                                    slackMrkdwn("*Coordinate Snapshot Card* (`${CoordinateImageCard.DEFAULT_FILENAME}`)\n$formattedMessage"),
+                                )
                             },
                         )
+                        if (mapCard != null) {
+                            add(
+                                buildJsonObject {
+                                    put("type", "section")
+                                    put(
+                                        "text",
+                                        slackMrkdwn("*Satellite Map Snapshot* (`${mapCard.fileName}` • ${mapCard.width}×${mapCard.height} PNG)"),
+                                    )
+                                },
+                            )
+                        }
                         add(
                             buildJsonObject {
                                 put("type", "context")
@@ -386,6 +482,7 @@ class HttpDestinationClients(
         mode: TriggerMode,
         formattedMessage: String,
         imageCard: CoordinateImageCard? = null,
+        mapCard: CoordinateImageCard? = null,
     ): HttpDispatchResult {
         val url = config.url.trim()
         if (!url.startsWith("https://") && !isLocalTestUrl(url)) {
@@ -399,6 +496,7 @@ class HttpDestinationClients(
                 put(config.customHeaderName.trim(), config.customHeaderValue.trim())
             }
         }
+        val effectiveMap = if (imageCard != null) mapCard else null
         val payload = GenericWebhookPayload(
             mode = mode.name,
             message = formattedMessage,
@@ -413,9 +511,11 @@ class HttpDestinationClients(
             timestampMillis = sample.timestampMillis,
             timestampIso = Instant.ofEpochMilli(sample.timestampMillis).toString(),
             googleMapsUrl = sample.googleMapsUrl,
-            coordinateImageBase64 = imageCard?.let { Base64.getEncoder().encodeToString(it.pngBytes) },
+            cardImageBase64 = imageCard?.let { Base64.getEncoder().encodeToString(it.pngBytes) },
+            mapImageBase64 = effectiveMap?.let { Base64.getEncoder().encodeToString(it.pngBytes) },
             coordinateImageMimeType = imageCard?.let { "image/png" },
             coordinateImageFilename = imageCard?.fileName,
+            mapImageFilename = effectiveMap?.fileName,
             coordinateImageWidth = imageCard?.width,
             coordinateImageHeight = imageCard?.height,
         )

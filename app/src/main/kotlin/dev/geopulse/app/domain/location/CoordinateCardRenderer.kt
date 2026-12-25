@@ -15,6 +15,7 @@ data class CoordinateImageCard(
         const val WIDTH = 1200
         const val HEIGHT = 630
         const val DEFAULT_FILENAME = "geopulse-coordinates.png"
+        const val MAP_FILENAME = "geopulse-map.png"
     }
 
     override fun equals(other: Any?): Boolean {

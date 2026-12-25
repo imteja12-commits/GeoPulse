@@ -24,6 +24,7 @@ import dev.geopulse.app.data.db.ScheduleDao
 import dev.geopulse.app.data.location.DefaultTrackingController
 import dev.geopulse.app.data.location.FusedLocationClientImpl
 import dev.geopulse.app.data.media.AndroidCoordinateCardRenderer
+import dev.geopulse.app.data.network.AndroidMapSnapshotRenderer
 import dev.geopulse.app.data.network.DestinationHttpApi
 import dev.geopulse.app.data.network.ExponentialBackoffDelayStrategy
 import dev.geopulse.app.data.network.RetryDelayStrategy
@@ -31,13 +32,16 @@ import dev.geopulse.app.data.network.SecretRedactor
 import dev.geopulse.app.data.repository.DefaultDestinationRepository
 import dev.geopulse.app.data.repository.DefaultDiagnosticsRepository
 import dev.geopulse.app.data.repository.DefaultLocationHistoryRepository
+import dev.geopulse.app.data.repository.DefaultMapSnapshotRepository
 import dev.geopulse.app.data.repository.DefaultSettingsRepository
 import dev.geopulse.app.domain.location.CoordinateCardRenderer
 import dev.geopulse.app.domain.location.LocationClient
+import dev.geopulse.app.domain.location.MapSnapshotRenderer
 import dev.geopulse.app.domain.location.TrackingController
 import dev.geopulse.app.domain.repository.DestinationRepository
 import dev.geopulse.app.domain.repository.DiagnosticsRepository
 import dev.geopulse.app.domain.repository.LocationHistoryRepository
+import dev.geopulse.app.domain.repository.MapSnapshotRepository
 import dev.geopulse.app.domain.repository.SettingsRepository
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
@@ -158,4 +162,12 @@ abstract class BindingsModule {
     @Binds
     @Singleton
     abstract fun bindCoordinateCardRenderer(impl: AndroidCoordinateCardRenderer): CoordinateCardRenderer
+
+    @Binds
+    @Singleton
+    abstract fun bindMapSnapshotRepository(impl: DefaultMapSnapshotRepository): MapSnapshotRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMapSnapshotRenderer(impl: AndroidMapSnapshotRenderer): MapSnapshotRenderer
 }

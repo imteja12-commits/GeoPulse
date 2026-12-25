@@ -32,6 +32,7 @@ class EmailSmtpSender @Inject constructor() {
         sample: LocationSample,
         formattedMessage: String,
         imageCard: CoordinateImageCard? = null,
+        mapCard: CoordinateImageCard? = null,
     ): HttpDispatchResult = withContext(Dispatchers.IO) {
         val host = config.smtpHost.trim()
         val to = config.toAddress.trim()
@@ -73,12 +74,17 @@ class EmailSmtpSender @Inject constructor() {
             }
 
             val session = Session.getInstance(props, authenticator)
-            val mime = buildMimeMessage(session, config, from, to, sample, formattedMessage, imageCard)
+            val mime = buildMimeMessage(session, config, from, to, sample, formattedMessage, imageCard, mapCard)
             Transport.send(mime)
+            val msg = when {
+                imageCard != null && mapCard != null -> "Email with coordinate card and map snapshot dispatched to $to"
+                imageCard != null -> "Email with coordinate card dispatched to $to"
+                else -> "Email dispatched to $to"
+            }
             HttpDispatchResult(
                 success = true,
                 httpCode = null,
-                message = if (imageCard != null) "Email with coordinate card dispatched to $to" else "Email dispatched to $to",
+                message = msg,
                 retryable = false,
             )
         } catch (e: Exception) {
@@ -99,6 +105,7 @@ class EmailSmtpSender @Inject constructor() {
         sample: LocationSample,
         formattedMessage: String,
         imageCard: CoordinateImageCard?,
+        mapCard: CoordinateImageCard? = null,
     ): MimeMessage = MimeMessage(session).apply {
         setFrom(InternetAddress(from))
         setRecipients(Message.RecipientType.TO, InternetAddress.parse(to, false))
@@ -114,26 +121,45 @@ class EmailSmtpSender @Inject constructor() {
             val relatedMultipart = MimeMultipart("related")
 
             val htmlBodyPart = MimeBodyPart().apply {
-                setContent(buildHtmlReport(sample, formattedMessage), "text/html; charset=UTF-8")
+                setContent(buildHtmlReport(sample, formattedMessage, hasMapCard = mapCard != null), "text/html; charset=UTF-8")
             }
-            val inlineImagePart = MimeBodyPart().apply {
+            val inlineCardPart = MimeBodyPart().apply {
                 dataHandler = DataHandler(ByteArrayDataSource(imageCard.pngBytes, "image/png"))
                 setHeader("Content-ID", "<geopulse-card>")
                 disposition = Part.INLINE
                 fileName = imageCard.fileName
             }
             relatedMultipart.addBodyPart(htmlBodyPart)
-            relatedMultipart.addBodyPart(inlineImagePart)
+            relatedMultipart.addBodyPart(inlineCardPart)
+
+            if (mapCard != null) {
+                val inlineMapPart = MimeBodyPart().apply {
+                    dataHandler = DataHandler(ByteArrayDataSource(mapCard.pngBytes, "image/png"))
+                    setHeader("Content-ID", "<geopulse-map>")
+                    disposition = Part.INLINE
+                    fileName = mapCard.fileName
+                }
+                relatedMultipart.addBodyPart(inlineMapPart)
+            }
             relatedContainer.setContent(relatedMultipart)
 
-            val attachmentPart = MimeBodyPart().apply {
+            val attachedCardPart = MimeBodyPart().apply {
                 dataHandler = DataHandler(ByteArrayDataSource(imageCard.pngBytes, "image/png"))
                 disposition = Part.ATTACHMENT
                 fileName = imageCard.fileName
             }
 
             mixedMultipart.addBodyPart(relatedContainer)
-            mixedMultipart.addBodyPart(attachmentPart)
+            mixedMultipart.addBodyPart(attachedCardPart)
+
+            if (mapCard != null) {
+                val attachedMapPart = MimeBodyPart().apply {
+                    dataHandler = DataHandler(ByteArrayDataSource(mapCard.pngBytes, "image/png"))
+                    disposition = Part.ATTACHMENT
+                    fileName = mapCard.fileName
+                }
+                mixedMultipart.addBodyPart(attachedMapPart)
+            }
             setContent(mixedMultipart)
         }
         saveChanges()
@@ -142,6 +168,7 @@ class EmailSmtpSender @Inject constructor() {
     private fun buildHtmlReport(
         sample: LocationSample,
         formattedMessage: String,
+        hasMapCard: Boolean,
     ): String {
         val escapedMsg = formattedMessage
             .replace("&", "&amp;")
@@ -151,14 +178,20 @@ class EmailSmtpSender @Inject constructor() {
         val cardinalCoords =
             "${CoordinateTextFormatter.formatCardinalLatitude(sample.latitude)}, ${CoordinateTextFormatter.formatCardinalLongitude(sample.longitude)}"
         val timestamp = TemplateFormatter.formatTimestamp(sample.timestampMillis)
+        val mapHtmlBlock = if (hasMapCard) {
+            """<img src="cid:geopulse-map" alt="GeoPulse Map Snapshot" style="width:100%;max-width:552px;border-radius:12px;border:1px solid #00B4D8;display:block;margin-bottom:16px;" />"""
+        } else {
+            ""
+        }
         return """
             <html>
-              <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#F4F7FA;color:#0B1524;padding:24px;">
-                <div style="max-width:600px;margin:0 auto;background:#FFFFFF;border-radius:16px;padding:24px;">
-                  <h2 style="margin:0 0 8px 0;color:#081426;">GeoPulse Location Update</h2>
-                  <p style="margin:0 0 16px 0;color:#475569;font-size:14px;">$cardinalCoords &bull; Captured $timestamp</p>
-                  <img src="cid:geopulse-card" alt="GeoPulse Coordinate Snapshot" style="width:100%;max-width:552px;border-radius:12px;display:block;margin-bottom:16px;" />
-                  <p style="margin:0 0 20px 0;font-size:14px;line-height:1.5;color:#0B1524;">$escapedMsg</p>
+              <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#F5F5F7;color:#1D1D1F;padding:24px;">
+                <div style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E5E5EA;border-radius:20px;padding:24px;">
+                  <h2 style="margin:0 0 8px 0;color:#1D1D1F;">GeoPulse Location Update</h2>
+                  <p style="margin:0 0 16px 0;color:#6E6E73;font-size:14px;">$cardinalCoords &bull; Captured $timestamp</p>
+                  <img src="cid:geopulse-card" alt="GeoPulse Coordinate Snapshot" style="width:100%;max-width:552px;border-radius:12px;border:1px solid #E5E5EA;display:block;margin-bottom:16px;" />
+                  $mapHtmlBlock
+                  <p style="margin:0 0 20px 0;font-size:14px;line-height:1.5;color:#1D1D1F;">$escapedMsg</p>
                   <a href="${sample.googleMapsUrl}" style="display:inline-block;background:#007791;color:#FFFFFF;text-decoration:none;padding:12px 20px;border-radius:999px;font-weight:600;font-size:14px;">Open in Google Maps</a>
                 </div>
               </body>

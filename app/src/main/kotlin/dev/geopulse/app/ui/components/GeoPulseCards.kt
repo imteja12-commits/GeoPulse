@@ -26,12 +26,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.geopulse.app.ui.theme.GeoPulseTheme
 import dev.geopulse.app.ui.theme.GeoSpacing
 
@@ -200,37 +207,66 @@ fun GeoMetricTile(
     @DrawableRes iconRes: Int,
     modifier: Modifier = Modifier,
 ) {
+    var steppedFontSize by androidx.compose.runtime.remember(value) {
+        androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.TextUnit.Unspecified)
+    }
+    val candidateSizes = androidx.compose.runtime.remember {
+        listOf(14.sp, 12.sp, 11.sp)
+    }
+    var sizeIndex by androidx.compose.runtime.remember(value) {
+        androidx.compose.runtime.mutableIntStateOf(0)
+    }
+    val activeSize = if (steppedFontSize == androidx.compose.ui.unit.TextUnit.Unspecified) {
+        candidateSizes[sizeIndex]
+    } else {
+        steppedFontSize
+    }
+
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f))
-            .padding(horizontal = 10.dp, vertical = 11.dp),
+            .padding(horizontal = 8.dp, vertical = 10.dp),
     ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                GeoVectorIcon(
-                    resId = iconRes,
-                    contentDescription = null,
-                    size = 14.dp,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(modifier = Modifier.width(6.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            GeoVectorIcon(
+                resId = iconRes,
+                contentDescription = null,
+                size = 14.dp,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = value,
+                    style = GeoPulseTheme.telemetryTypography.metricValue.copy(
+                        fontSize = activeSize,
+                        lineHeight = (activeSize.value + 4f).sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                    onTextLayout = { result ->
+                        if (result.hasVisualOverflow && sizeIndex < candidateSizes.lastIndex) {
+                            val next = sizeIndex + 1
+                            sizeIndex = next
+                            steppedFontSize = candidateSizes[next]
+                        }
+                    },
+                )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = value,
-                style = GeoPulseTheme.telemetryTypography.metricValue,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

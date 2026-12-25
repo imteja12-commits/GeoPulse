@@ -6,6 +6,7 @@ import dev.geopulse.app.domain.model.DiagnosticLevel
 import dev.geopulse.app.domain.model.DeliveryRecord
 import dev.geopulse.app.domain.model.LocationEventWithDeliveries
 import dev.geopulse.app.domain.model.LocationSample
+import dev.geopulse.app.domain.model.MapSnapshotConfig
 import dev.geopulse.app.domain.model.ScheduleItem
 import dev.geopulse.app.domain.model.ThemeMode
 import dev.geopulse.app.domain.model.TrackingConfig
@@ -20,6 +21,13 @@ interface SettingsRepository {
     suspend fun setOnboardingCompleted(completed: Boolean, disclosureAccepted: Boolean)
     suspend fun setTrackingMasterEnabled(enabled: Boolean)
     suspend fun resetAllSettings()
+}
+
+interface MapSnapshotRepository {
+    val config: Flow<MapSnapshotConfig>
+    suspend fun getSnapshotConfig(): MapSnapshotConfig
+    suspend fun saveConfig(config: MapSnapshotConfig)
+    suspend fun clearConfig()
 }
 
 interface DestinationRepository {
