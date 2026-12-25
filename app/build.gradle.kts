@@ -26,10 +26,10 @@ android {
 
   defaultConfig {
     applicationId = "dev.geopulse.app"
-    minSdk = 31
+    minSdk = 26
     targetSdk = 36
-    versionCode = 3
-    versionName = "2.0.0"
+    versionCode = 4
+    versionName = "2.0.1"
 
     testInstrumentationRunner = "dev.geopulse.app.HiltTestRunner"
     manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey.ifBlank { "UNCONFIGURED" }

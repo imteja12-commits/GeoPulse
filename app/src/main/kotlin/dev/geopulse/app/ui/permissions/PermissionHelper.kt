@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 
 data class PermissionStatusSnapshot(
     val hasFineLocation: Boolean,
@@ -34,6 +35,13 @@ object PermissionHelper {
             null
         }
 
+    val backgroundLocationPermission: String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            Manifest.permission.ACCESS_BACKGROUND_LOCATION
+        } else {
+            null
+        }
+
     fun readSnapshot(context: Context): PermissionStatusSnapshot {
         val fine = ContextCompat.checkSelfPermission(
             context,
@@ -43,10 +51,14 @@ object PermissionHelper {
             context,
             Manifest.permission.ACCESS_COARSE_LOCATION,
         ) == PackageManager.PERMISSION_GRANTED
-        val background = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACCESS_BACKGROUND_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
+        val background = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            fine || coarse
+        }
         val notifications = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
@@ -56,7 +68,7 @@ object PermissionHelper {
             true
         }
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-        val gpsEnabled = lm?.isLocationEnabled ?: false
+        val gpsEnabled = lm != null && LocationManagerCompat.isLocationEnabled(lm)
 
         return PermissionStatusSnapshot(
             hasFineLocation = fine,

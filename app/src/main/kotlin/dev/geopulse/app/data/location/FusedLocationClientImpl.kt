@@ -9,6 +9,7 @@ import android.location.LocationManager
 import android.os.BatteryManager
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.location.CurrentLocationRequest
@@ -40,7 +41,7 @@ class FusedLocationClientImpl @Inject constructor(
 
     override fun isLocationEnabled(): Boolean {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return false
-        return lm.isLocationEnabled
+        return LocationManagerCompat.isLocationEnabled(lm)
     }
 
     override fun isPlayServicesAvailable(): Boolean =

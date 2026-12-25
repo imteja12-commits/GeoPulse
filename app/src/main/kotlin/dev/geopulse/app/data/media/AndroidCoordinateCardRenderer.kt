@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.annotation.FontRes
@@ -380,22 +381,35 @@ class AndroidCoordinateCardRenderer @Inject constructor(
                 .format(Instant.ofEpochMilli(sample.timestampMillis))
             val prefix = if (card.fileName == CoordinateImageCard.MAP_FILENAME) "GeoPulse_Map_" else "GeoPulse_"
             val displayName = "$prefix$stamp.png"
-            val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/GeoPulse")
-                put(MediaStore.Images.Media.IS_PENDING, 1)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/GeoPulse")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: error("Unable to allocate gallery image entry")
+                resolver.openOutputStream(uri)?.use { stream ->
+                    stream.write(card.pngBytes)
+                } ?: error("Unable to write PNG bytes to MediaStore")
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                uri
+            } else {
+                val root = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+                    ?: File(context.filesDir, "Pictures").apply { mkdirs() }
+                val geoDir = File(root, "GeoPulse").apply { mkdirs() }
+                val outFile = File(geoDir, displayName)
+                outFile.writeBytes(card.pngBytes)
+                FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    outFile,
+                )
             }
-            val resolver = context.contentResolver
-            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                ?: error("Unable to allocate gallery image entry")
-            resolver.openOutputStream(uri)?.use { stream ->
-                stream.write(card.pngBytes)
-            } ?: error("Unable to write PNG bytes to MediaStore")
-            values.clear()
-            values.put(MediaStore.Images.Media.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-            uri
         }
     }
 }

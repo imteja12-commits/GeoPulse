@@ -137,7 +137,7 @@ To enable signed APK uploads in your fork/repository under **Settings → Secret
 ### Android Studio
 1. Clone this repository and open the `GeoPulse` root directory in Android Studio Ladybug / Meerkat+ (JDK 17 configured via toolchain).
 2. Wait for Gradle sync to complete.
-3. Select the **`app`** run configuration and click **Run** on a physical Android 12+ device or API 31–36 emulator.
+3. Select the **`app`** run configuration and click **Run** on a physical Android 8.0+ device or API 26–36 emulator.
 
 ---
 

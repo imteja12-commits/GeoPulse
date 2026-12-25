@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.Build
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
@@ -117,11 +118,16 @@ class LocationTrackingService : LifecycleService() {
                 intervalMinutes = cfg.intervalMinutes,
             )
             try {
+                val fgType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                } else {
+                    0
+                }
                 ServiceCompat.startForeground(
                     this@LocationTrackingService,
                     TrackingNotificationHelper.NOTIFICATION_ID,
                     initialNotification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
+                    fgType,
                 )
             } catch (sec: SecurityException) {
                 diagnosticsRepository.log(

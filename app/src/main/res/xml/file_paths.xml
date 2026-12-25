@@ -3,4 +3,10 @@
     <cache-path
         name="shared_cards"
         path="shared_cards/" />
+    <external-files-path
+        name="saved_pictures"
+        path="Pictures/" />
+    <files-path
+        name="internal_pictures"
+        path="Pictures/" />
 </paths>

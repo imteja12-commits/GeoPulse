@@ -112,7 +112,9 @@ fun OnboardingScreen(
             onConfirm = {
                 showBackgroundRationale = false
                 viewModel.acceptBackgroundDisclosure()
-                backgroundLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                PermissionHelper.backgroundLocationPermission?.let { bgPerm ->
+                    backgroundLauncher.launch(bgPerm)
+                }
             },
             onDismiss = { showBackgroundRationale = false },
         )
@@ -253,19 +255,21 @@ fun OnboardingContent(
                         )
                     }
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = GeoSpacing.sm),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    )
-                    PermissionRequirementRow(
-                        title = "Background Location (Optional)",
-                        subtitle = "Needed only for periodic schedules when app is closed",
-                        granted = snapshot.hasBackgroundLocation,
-                        partialGranted = false,
-                        iconRes = GeoIcons.Clock,
-                        actionLabel = if (!snapshot.hasBackgroundLocation && snapshot.hasForegroundLocation) "Enable" else null,
-                        onAction = onGrantBackground,
-                    )
+                    if (PermissionHelper.backgroundLocationPermission != null) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = GeoSpacing.sm),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        )
+                        PermissionRequirementRow(
+                            title = "Background Location (Optional)",
+                            subtitle = "Needed only for periodic schedules when app is closed",
+                            granted = snapshot.hasBackgroundLocation,
+                            partialGranted = false,
+                            iconRes = GeoIcons.Clock,
+                            actionLabel = if (!snapshot.hasBackgroundLocation && snapshot.hasForegroundLocation) "Enable" else null,
+                            onAction = onGrantBackground,
+                        )
+                    }
                 }
 
                 if (deniedBanner && !snapshot.hasForegroundLocation) {
