@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,10 +34,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.geopulse.app.ui.theme.GeoPulseTheme
 
-private val PillButtonShape = CircleShape
+private val ButtonShape = RoundedCornerShape(dev.geopulse.app.ui.theme.GeoRadius.control)
 private val PrimaryButtonPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
-private val SecondaryButtonPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-private val TextActionPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+private val SecondaryButtonPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+private val TextActionPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
 
 @Composable
 fun GeoPrimaryButton(
@@ -59,7 +60,7 @@ fun GeoPrimaryButton(
         onClick = onClick,
         enabled = enabled && !loading,
         interactionSource = interactionSource,
-        shape = PillButtonShape,
+        shape = ButtonShape,
         contentPadding = PrimaryButtonPadding,
         colors = ButtonDefaults.elevatedButtonColors(
             containerColor = MaterialTheme.colorScheme.primary,
@@ -68,12 +69,12 @@ fun GeoPrimaryButton(
             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         elevation = ButtonDefaults.elevatedButtonElevation(
-            defaultElevation = 1.dp,
+            defaultElevation = 0.dp,
             pressedElevation = 0.dp,
             disabledElevation = 0.dp,
         ),
         modifier = modifier
-            .defaultMinSize(minHeight = 54.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -104,10 +105,10 @@ fun GeoTonalButton(
         onClick = onClick,
         enabled = enabled && !loading,
         interactionSource = interactionSource,
-        shape = PillButtonShape,
+        shape = ButtonShape,
         contentPadding = SecondaryButtonPadding,
         modifier = modifier
-            .defaultMinSize(minHeight = 50.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -129,13 +130,17 @@ fun GeoOutlinedButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled && !loading,
-        shape = PillButtonShape,
+        shape = ButtonShape,
         contentPadding = SecondaryButtonPadding,
         border = BorderStroke(
             width = 1.dp,
-            color = if (enabled) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+            color = if (enabled) {
+                MaterialTheme.colorScheme.outlineVariant
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            },
         ),
-        modifier = modifier.defaultMinSize(minHeight = 50.dp),
+        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
     ) {
         ButtonLabelContent(text = text, iconRes = iconRes, loading = loading)
     }
@@ -154,15 +159,19 @@ fun GeoDestructiveButton(
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        shape = PillButtonShape,
+        shape = ButtonShape,
         contentPadding = SecondaryButtonPadding,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (enabled) semantic.danger.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        ),
         colors = ButtonDefaults.buttonColors(
             containerColor = semantic.dangerContainer,
             contentColor = semantic.onDangerContainer,
             disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
-        modifier = modifier.defaultMinSize(minHeight = 50.dp),
+        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
     ) {
         ButtonLabelContent(text = text, iconRes = iconRes, loading = loading)
     }
@@ -179,9 +188,9 @@ fun GeoTextActionButton(
     TextButton(
         onClick = onClick,
         enabled = enabled,
-        shape = PillButtonShape,
+        shape = ButtonShape,
         contentPadding = TextActionPadding,
-        modifier = modifier.defaultMinSize(minHeight = 40.dp),
+        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
     ) {
         if (iconRes != null) {
             GeoVectorIcon(

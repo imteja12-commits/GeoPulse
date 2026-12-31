@@ -46,20 +46,22 @@ import dev.geopulse.app.ui.theme.GeoSpacing
 fun GeoCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    borderColor: Color? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    borderColor: Color? = MaterialTheme.colorScheme.outlineVariant,
     contentPadding: PaddingValues = PaddingValues(GeoSpacing.cardPadding),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(dev.geopulse.app.ui.theme.GeoRadius.card)
     val colors = CardDefaults.cardColors(containerColor = containerColor)
     val border = borderColor?.let { BorderStroke(1.dp, it) }
     val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
 
+    val cardModifier = if (GeoPulseTheme.reducedMotion) modifier else modifier.animateContentSize()
+
     if (onClick != null) {
         Card(
             onClick = onClick,
-            modifier = modifier.animateContentSize(),
+            modifier = cardModifier,
             shape = shape,
             colors = colors,
             border = border,
@@ -74,7 +76,7 @@ fun GeoCard(
         }
     } else {
         Card(
-            modifier = modifier.animateContentSize(),
+            modifier = cardModifier,
             shape = shape,
             colors = colors,
             border = border,
@@ -92,7 +94,7 @@ fun GeoCard(
 
 /**
  * Centers content horizontally on tablet / large screens with comfortable readable max measure,
- * matching Google Material 3 responsive width guidance.
+ * matching Material 3 responsive width guidance.
  */
 @Composable
 fun GeoResponsiveContainer(
@@ -132,7 +134,7 @@ fun GeoSectionHeader(
                 color = MaterialTheme.colorScheme.onBackground,
             )
             if (!subtitle.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
@@ -163,31 +165,32 @@ fun GeoStatusBadge(
     @DrawableRes iconRes: Int? = null,
 ) {
     val semantic = GeoPulseTheme.semanticColors
-    val (bg, fg) = when (tone) {
-        StatusTone.SUCCESS -> semantic.successContainer to semantic.onSuccessContainer
-        StatusTone.WARNING -> semantic.warningContainer to semantic.onWarningContainer
-        StatusTone.ERROR -> semantic.dangerContainer to semantic.onDangerContainer
-        StatusTone.INFO -> semantic.infoContainer to semantic.onInfoContainer
-        StatusTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
+    val (bg, fg, stroke) = when (tone) {
+        StatusTone.SUCCESS -> Triple(semantic.successContainer, semantic.onSuccessContainer, semantic.success.copy(alpha = 0.28f))
+        StatusTone.WARNING -> Triple(semantic.warningContainer, semantic.onWarningContainer, semantic.warning.copy(alpha = 0.30f))
+        StatusTone.ERROR -> Triple(semantic.dangerContainer, semantic.onDangerContainer, semantic.danger.copy(alpha = 0.30f))
+        StatusTone.INFO -> Triple(semantic.infoContainer, semantic.onInfoContainer, semantic.info.copy(alpha = 0.28f))
+        StatusTone.NEUTRAL -> Triple(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.outlineVariant)
     }
 
     Surface(
         modifier = modifier,
-        shape = CircleShape,
+        shape = RoundedCornerShape(8.dp),
         color = bg,
+        border = BorderStroke(1.dp, stroke),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (iconRes != null) {
                 GeoVectorIcon(
                     resId = iconRes,
                     contentDescription = null,
-                    size = 14.dp,
+                    size = 13.dp,
                     tint = fg,
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(5.dp))
             }
             Text(
                 text = label,
@@ -224,9 +227,9 @@ fun GeoMetricTile(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f))
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .clip(RoundedCornerShape(dev.geopulse.app.ui.theme.GeoRadius.tile))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

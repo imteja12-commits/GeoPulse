@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 val LocalReducedMotion = staticCompositionLocalOf { false }
+val LocalGeoPulseDarkTheme = staticCompositionLocalOf { false }
 
 object GeoPulseTheme {
     val semanticColors: GeoPulseSemanticColors
@@ -34,6 +35,11 @@ object GeoPulseTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalReducedMotion.current
+
+    val isDark: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalGeoPulseDarkTheme.current
 }
 
 @Composable
@@ -78,6 +84,7 @@ fun GeoPulseTheme(
         LocalGeoPulseSemanticColors provides semanticColors,
         LocalTelemetryTypography provides TelemetryTypography(),
         LocalReducedMotion provides reducedMotion,
+        LocalGeoPulseDarkTheme provides darkTheme,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

@@ -7,12 +7,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -20,10 +22,12 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -210,89 +214,112 @@ fun GeoPulseAppShell(
         ),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            CenterAlignedTopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                CenterAlignedTopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
+                        actionIconContentColor = MaterialTheme.colorScheme.onBackground,
+                    ),
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (currentRoute == DashboardRoute) {
+                                TrackingPulseIndicator(
+                                    active = trackingStatus == TrackingStatus.TRACKING,
+                                    paused = trackingStatus == TrackingStatus.PAUSED,
+                                    size = 24.dp,
+                                )
+                                Spacer(modifier = Modifier.width(GeoSpacing.xs))
+                            }
+                            Text(
+                                text = currentRoute.title,
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        if (!isTopLevel) {
+                            IconButton(
+                                onClick = { topLevelBackStack.removeLast() },
+                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                            ) {
+                                GeoVectorIcon(
+                                    resId = GeoIcons.ArrowLeft,
+                                    contentDescription = "Navigate back",
+                                    size = 20.dp,
+                                )
+                            }
+                        }
+                    },
+                    actions = {
                         if (currentRoute == DashboardRoute) {
-                            TrackingPulseIndicator(
-                                active = trackingStatus == TrackingStatus.TRACKING,
-                                paused = trackingStatus == TrackingStatus.PAUSED,
-                                size = 24.dp,
-                            )
-                            Spacer(modifier = Modifier.width(GeoSpacing.xs))
+                            IconButton(
+                                onClick = { topLevelBackStack.add(PrivacyRoute) },
+                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                            ) {
+                                GeoVectorIcon(
+                                    resId = GeoIcons.Privacy,
+                                    contentDescription = "Permissions and Privacy",
+                                    size = 20.dp,
+                                )
+                            }
                         }
-                        Text(
-                            text = currentRoute.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    if (!isTopLevel) {
-                        IconButton(onClick = { topLevelBackStack.removeLast() }) {
-                            GeoVectorIcon(
-                                resId = GeoIcons.ArrowLeft,
-                                contentDescription = "Navigate back",
-                                size = 22.dp,
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    if (currentRoute == DashboardRoute) {
-                        IconButton(onClick = { topLevelBackStack.add(PrivacyRoute) }) {
-                            GeoVectorIcon(
-                                resId = GeoIcons.Privacy,
-                                contentDescription = "Permissions and Privacy",
-                                size = 20.dp,
-                            )
-                        }
-                    }
-                },
-            )
+                    },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+            }
         },
         bottomBar = {
             if (isTopLevel) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    tonalElevation = 0.dp,
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                ) {
-                    TOP_LEVEL_ROUTES.forEach { route ->
-                        val selected = route == topLevelBackStack.topLevelKey
-                        val label = when (route) {
-                            DashboardRoute -> "Home"
-                            MapRoute -> "Map"
-                            IntegrationsRoute -> "Routes"
-                            HistoryRoute -> "History"
-                            SettingsRoute -> "Settings"
+                Column {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        tonalElevation = 0.dp,
+                        windowInsets = WindowInsets(0, 0, 0, 0),
+                    ) {
+                        TOP_LEVEL_ROUTES.forEach { route ->
+                            val selected = route == topLevelBackStack.topLevelKey
+                            val label = when (route) {
+                                DashboardRoute -> "Home"
+                                MapRoute -> "Map"
+                                IntegrationsRoute -> "Routes"
+                                HistoryRoute -> "History"
+                                SettingsRoute -> "Settings"
+                            }
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { topLevelBackStack.addTopLevel(route) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                                icon = {
+                                    GeoVectorIcon(
+                                        resId = route.iconRes,
+                                        contentDescription = label,
+                                        size = 22.dp,
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                            )
                         }
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { topLevelBackStack.addTopLevel(route) },
-                            icon = {
-                                GeoVectorIcon(
-                                    resId = route.iconRes,
-                                    contentDescription = label,
-                                    size = 22.dp,
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                        )
                     }
                 }
             }
@@ -346,6 +373,8 @@ fun GeoPulseAppShell(
                             onOpenSchedules = { topLevelBackStack.add(SchedulesRoute) },
                             onOpenIntegrations = { topLevelBackStack.addTopLevel(IntegrationsRoute) },
                             onOpenPrivacy = { topLevelBackStack.add(PrivacyRoute) },
+                            onOpenMap = { topLevelBackStack.addTopLevel(MapRoute) },
+                            onOpenHistory = { topLevelBackStack.addTopLevel(HistoryRoute) },
                             onShowMessage = showMessage,
                         )
                     }

@@ -14,14 +14,13 @@ GeoPulse uses a multi-layer automated verification suite designed to validate te
 ### 2. Local Persistence, Media & Robolectric UI Behavior Tests
 - [`RoomDatabaseRobolectricTest`](../app/src/test/kotlin/dev/geopulse/app/RoomDatabaseRobolectricTest.kt) — validates in-memory `GeoPulseDatabase` event insertion, delivery record relations, cascade/clear operations, and diagnostic log queries on Android SDK 35 via Robolectric.
 - [`CoordinateCardRendererTest`](../app/src/test/kotlin/dev/geopulse/app/CoordinateCardRendererTest.kt) — 2 native Robolectric graphics & MIME tests validating genuine `1200×630` PNG encoding of `AndroidCoordinateCardRenderer` (Apple-minimal white `#FFFFFF` surface + bundled Inter/JetBrains Mono fonts) and `EmailSmtpSender` HTML `cid:geopulse-card` + PNG attachment construction.
-- [`GeoPulseUiBehaviorTest`](../app/src/test/kotlin/dev/geopulse/app/GeoPulseUiBehaviorTest.kt) — 6 Compose UI tests verifying onboarding prominent disclosure, dashboard tracking & Image Card actions, integrations toggle/test callbacks, history filters, 2-page Coordinate & Map pager switching (`Share Image` per active page), and `1.5x` font-scale telemetry strip (`0.0 km/h`, `Acc.`, `Speed`, `Next`).
+- [`GeoPulseUiBehaviorTest`](../app/src/test/kotlin/dev/geopulse/app/GeoPulseUiBehaviorTest.kt) — 10 Compose UI tests verifying onboarding prominent disclosure, dashboard tracking & Image Card actions (`"—"` unavailable metric handling), live map permission-denied recovery, integrations toggle/test callbacks, separated Location & Delivery History tabs, 2-page Coordinate & Map pager switching (`Share Image` per active page), `1.5x` font-scale telemetry strip, and `>= 48dp` interactive touch-target heights.
 
 ### 3. Visual Regression & Design System Audit (Roborazzi)
-- [`GeoPulseScreenshotTest`](../app/src/test/kotlin/dev/geopulse/app/GeoPulseScreenshotTest.kt) — 18 isolated Compose snapshot tests rendering every screen and dual-image sheet state to PNG under [`docs/screenshots/`](screenshots/):
-  - Light mode (`w411dp-h891dp`): Onboarding, Dashboard Active, Live Map Radar, Integrations, History, Schedules, Settings (with Map Snapshot row), Permissions & Privacy, Diagnostics, About v2.0 (Midnight Navy icon, What's New, clickable 2-line licenses), Coordinate Card Page 1 (`geopulse-coordinates.png`), Satellite Map Page 2 Ready, and Satellite Map Page 2 Disabled Hint.
-  - Dark mode (`w411dp-h891dp`): Dashboard Active, Live Map Radar, Integrations.
-  - Accessibility (`1.5x` font scale): Dashboard responsive multi-row metric layout and single-line bottom navigation bar.
-  - Tablet (`w900dp-h1000dp`): Centered responsive Dashboard tablet layout.
+- [`GeoPulseScreenshotTest`](../app/src/test/kotlin/dev/geopulse/app/GeoPulseScreenshotTest.kt) — 23 isolated Compose snapshot tests rendering every screen and dual-image sheet state to PNG under [`docs/screenshots/`](screenshots/):
+  - Light mode (`w411dp-h891dp`): Onboarding, Dashboard Active, Live Map Radar, Integrations, History, Schedules, Settings (with Map Snapshot row), Permissions & Privacy, Diagnostics, About v2.1.0 (Midnight Navy icon, What's New, clickable 2-line licenses), Coordinate Card Page 1 (`geopulse-coordinates.png`), Satellite Map Page 2 Ready, and Satellite Map Page 2 Disabled Hint.
+  - Dark mode (`w411dp-h891dp`): Onboarding Dark, Dashboard Active, Live Map Radar, Live Map Permission Denied, Integrations, and History Dark.
+  - Accessibility (`1.5x` font scale) & Responsive Form Factors: `360dp` small phone Dashboard, Landscape Dashboard, `1.5x` font-scale Dashboard, and Tablet (`w900dp-h1000dp`) responsive Dashboard layout.
 
 ### 4. On-Device Instrumented Tests
 - [`GeoPulseInstrumentedTest`](../app/src/androidTest/kotlin/dev/geopulse/app/GeoPulseInstrumentedTest.kt) with [`HiltTestRunner`](../app/src/androidTest/kotlin/dev/geopulse/app/HiltTestRunner.kt) — end-to-end Android instrumentation entry point verifying real Hilt injection and activity launch on device/emulator.
@@ -29,7 +28,7 @@ GeoPulse uses a multi-layer automated verification suite designed to validate te
 ## Commands
 
 ```bash
-# Run all 52 local unit, Room Robolectric, MapSnapshot, Coordinate Card, Compose behavior, and Roborazzi verification tests
+# Run all 61 local unit, Room Robolectric, MapSnapshot, Coordinate Card, Compose behavior, and Roborazzi verification tests
 ./gradlew :app:testDebugUnitTest :app:verifyRoborazziDebug --no-daemon
 
 # Re-record golden screenshots after intentional UI updates

@@ -604,6 +604,117 @@ class GeoPulseScreenshotTest {
         composeRule.onRoot().captureRoboImage("$snapshotDir/$name.png")
     }
 
+    @Test
+    fun capture19_history_dark() = capture("19_history_dark", dark = true) {
+        ChromeFrame(title = "History", selectedIndex = 3) {
+            HistoryContent(
+                uiState = HistoryUiState(events = sampleHistory, isLoading = false),
+                onFilterSelected = {},
+                onSearchChanged = {},
+                onSelectEvent = {},
+                onClearHistory = {},
+                onStartTracking = {},
+            )
+        }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h640dp-xhdpi")
+    fun capture20_dashboard_small_phone_360dp() = capture("20_dashboard_small_phone_360dp", dark = true) {
+        ChromeFrame(title = "GeoPulse", selectedIndex = 0) {
+            DashboardContent(
+                uiState = DashboardUiState(
+                    trackingState = TrackingState(
+                        status = TrackingStatus.IDLE,
+                        lastSample = sampleGps().copy(altitudeMeters = null, speedMetersPerSecond = null),
+                    ),
+                    config = TrackingConfig(),
+                    destinations = sampleDestinations.take(2),
+                ),
+                permissionSnapshot = grantedPerms,
+                onStartTracking = {},
+                onOneTimeLocation = {},
+                onPauseTracking = {},
+                onResumeTracking = {},
+                onStopTracking = {},
+                onOpenSchedules = {},
+                onOpenIntegrations = {},
+                onOpenPrivacy = {},
+                onGrantPermission = {},
+                onOpenLocationSettings = {},
+                previewNowMillis = fixedNowMillis,
+            )
+        }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w891dp-h411dp-xhdpi")
+    fun capture21_dashboard_landscape() = capture("21_dashboard_landscape", dark = true) {
+        ChromeFrame(title = "GeoPulse", selectedIndex = 0) {
+            DashboardContent(
+                uiState = DashboardUiState(
+                    trackingState = TrackingState(
+                        status = TrackingStatus.TRACKING,
+                        lastSample = sampleGps(),
+                        trail = sampleTrail,
+                        nextUpdateAtMillis = fixedNowMillis + 245_000L,
+                        lastDeliverySummary = "Delivered to 3 destination(s)",
+                    ),
+                    config = TrackingConfig(periodicEnabled = true, intervalMinutes = 5),
+                    destinations = sampleDestinations.take(3),
+                ),
+                permissionSnapshot = grantedPerms,
+                onStartTracking = {},
+                onOneTimeLocation = {},
+                onPauseTracking = {},
+                onResumeTracking = {},
+                onStopTracking = {},
+                onOpenSchedules = {},
+                onOpenIntegrations = {},
+                onOpenPrivacy = {},
+                onGrantPermission = {},
+                onOpenLocationSettings = {},
+                previewNowMillis = fixedNowMillis,
+            )
+        }
+    }
+
+    @Test
+    fun capture22_live_map_denied_dark() = capture("22_live_map_denied_dark", dark = true) {
+        ChromeFrame(title = "Live Map", selectedIndex = 1) {
+            LiveMapContent(
+                uiState = LiveMapUiState(
+                    trackingState = TrackingState(status = TrackingStatus.IDLE),
+                    isMapsConfigured = false,
+                    isPlayServicesAvailable = true,
+                ),
+                hasLocationPermission = false,
+                onPingNow = {},
+                onStart = {},
+                onPause = {},
+                onResume = {},
+                onStop = {},
+            )
+        }
+    }
+
+    @Test
+    fun capture23_onboarding_dark() = capture("23_onboarding_dark", dark = true) {
+        OnboardingContent(
+            snapshot = grantedPerms.copy(
+                hasFineLocation = false,
+                hasCoarseLocation = false,
+                hasBackgroundLocation = false,
+            ),
+            deniedBanner = false,
+            onGrantLocation = {},
+            onGrantNotifications = {},
+            onGrantBackground = {},
+            onOpenSettings = {},
+            onContinue = {},
+        )
+    }
+
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun ChromeFrame(
@@ -613,51 +724,75 @@ class GeoPulseScreenshotTest {
     ) {
         Scaffold(
             topBar = {
-                CenterAlignedTopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
-                    title = { Text(title) },
-                    navigationIcon = {
-                        if (selectedIndex < 0) {
-                            GeoVectorIcon(
-                                resId = GeoIcons.ArrowLeft,
-                                contentDescription = "Back",
-                                size = 22.dp,
-                                modifier = Modifier.padding(start = 12.dp),
+                androidx.compose.foundation.layout.Column {
+                    CenterAlignedTopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background,
+                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            titleContentColor = MaterialTheme.colorScheme.onBackground,
+                        ),
+                        title = {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
                             )
-                        }
-                    },
-                )
+                        },
+                        navigationIcon = {
+                            if (selectedIndex < 0) {
+                                GeoVectorIcon(
+                                    resId = GeoIcons.ArrowLeft,
+                                    contentDescription = "Back",
+                                    size = 20.dp,
+                                    modifier = Modifier.padding(start = 12.dp),
+                                )
+                            }
+                        },
+                    )
+                    androidx.compose.material3.HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                    )
+                }
             },
             bottomBar = {
                 if (selectedIndex >= 0) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        tonalElevation = 0.dp,
-                        windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-                    ) {
-                        TOP_LEVEL_ROUTES.forEachIndexed { idx, route ->
-                            val label = when (route) {
-                                DashboardRoute -> "Home"
-                                IntegrationsRoute -> "Routes"
-                                else -> route.title.replace("Live ", "")
+                    androidx.compose.foundation.layout.Column {
+                        androidx.compose.material3.HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                        )
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            tonalElevation = 0.dp,
+                            windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+                        ) {
+                            TOP_LEVEL_ROUTES.forEachIndexed { idx, route ->
+                                val label = when (route) {
+                                    DashboardRoute -> "Home"
+                                    IntegrationsRoute -> "Routes"
+                                    else -> route.title.replace("Live ", "")
+                                }
+                                NavigationBarItem(
+                                    selected = idx == selectedIndex,
+                                    onClick = {},
+                                    colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
+                                    icon = { GeoVectorIcon(resId = route.iconRes, contentDescription = label, size = 22.dp) },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        )
+                                    },
+                                )
                             }
-                            NavigationBarItem(
-                                selected = idx == selectedIndex,
-                                onClick = {},
-                                icon = { GeoVectorIcon(resId = route.iconRes, contentDescription = label, size = 22.dp) },
-                                label = {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                    )
-                                },
-                            )
                         }
                     }
                 }

@@ -149,6 +149,7 @@ fun CoordinateCardPreviewSheetContent(
 ) {
     val pagerState = rememberPagerState(initialPage = initialPage.coerceIn(0, 1), pageCount = { 2 })
     val scope = rememberCoroutineScope()
+    val reducedMotion = GeoPulseTheme.reducedMotion
     val currentPage = pagerState.currentPage
     val pageTitles = remember { listOf("Snapshot", "Map") }
 
@@ -200,7 +201,15 @@ fun CoordinateCardPreviewSheetContent(
                 SegmentedButton(
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = pageTitles.size),
                     selected = currentPage == index,
-                    onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                    onClick = {
+                        scope.launch {
+                            if (reducedMotion) {
+                                pagerState.scrollToPage(index)
+                            } else {
+                                pagerState.animateScrollToPage(index)
+                            }
+                        }
+                    },
                     label = {
                         Text(
                             text = title,

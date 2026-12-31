@@ -49,6 +49,8 @@ fun GeoOutlinedTextField(
     val context = LocalContext.current
     val isError = !errorText.isNullOrBlank()
 
+    val hasTrailingActions = isSecret || (allowCopy && value.isNotBlank()) || (allowClear && value.isNotBlank() && enabled)
+
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -58,7 +60,7 @@ fun GeoOutlinedTextField(
         minLines = minLines,
         maxLines = maxLines,
         isError = isError,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(dev.geopulse.app.ui.theme.GeoRadius.control),
         label = { Text(text = label) },
         placeholder = if (placeholder.isNotBlank()) {
             { Text(text = placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) }
@@ -84,42 +86,46 @@ fun GeoOutlinedTextField(
                 )
             }
         },
-        trailingIcon = {
-            Row {
-                if (isSecret) {
-                    IconButton(onClick = { secretVisible = !secretVisible }) {
-                        GeoVectorIcon(
-                            resId = if (secretVisible) GeoIcons.VisibilityOff else GeoIcons.Visibility,
-                            contentDescription = if (secretVisible) "Hide secret" else "Show secret",
-                            size = 18.dp,
-                        )
+        trailingIcon = if (hasTrailingActions) {
+            {
+                Row {
+                    if (isSecret) {
+                        IconButton(onClick = { secretVisible = !secretVisible }) {
+                            GeoVectorIcon(
+                                resId = if (secretVisible) GeoIcons.VisibilityOff else GeoIcons.Visibility,
+                                contentDescription = if (secretVisible) "Hide secret" else "Show secret",
+                                size = 18.dp,
+                            )
+                        }
                     }
-                }
-                if (allowCopy && value.isNotBlank()) {
-                    IconButton(
-                        onClick = {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText(label, value))
-                            onCopied?.invoke()
-                        },
-                    ) {
-                        GeoVectorIcon(
-                            resId = GeoIcons.Copy,
-                            contentDescription = "Copy $label",
-                            size = 18.dp,
-                        )
+                    if (allowCopy && value.isNotBlank()) {
+                        IconButton(
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                cm?.setPrimaryClip(ClipData.newPlainText(label, value))
+                                onCopied?.invoke()
+                            },
+                        ) {
+                            GeoVectorIcon(
+                                resId = GeoIcons.Copy,
+                                contentDescription = "Copy $label",
+                                size = 18.dp,
+                            )
+                        }
                     }
-                }
-                if (allowClear && value.isNotBlank() && enabled) {
-                    IconButton(onClick = { onValueChange("") }) {
-                        GeoVectorIcon(
-                            resId = GeoIcons.Close,
-                            contentDescription = "Clear $label",
-                            size = 18.dp,
-                        )
+                    if (allowClear && value.isNotBlank() && enabled) {
+                        IconButton(onClick = { onValueChange("") }) {
+                            GeoVectorIcon(
+                                resId = GeoIcons.Close,
+                                contentDescription = "Clear $label",
+                                size = 18.dp,
+                            )
+                        }
                     }
                 }
             }
+        } else {
+            null
         },
         visualTransformation = if (isSecret && !secretVisible) {
             PasswordVisualTransformation()
@@ -131,6 +137,53 @@ fun GeoOutlinedTextField(
             focusedBorderColor = MaterialTheme.colorScheme.primary,
             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
             errorBorderColor = MaterialTheme.colorScheme.error,
+        ),
+    )
+}
+
+@Composable
+fun GeoSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    clearContentDescription: String = "Clear search",
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier.fillMaxWidth(),
+        singleLine = true,
+        shape = RoundedCornerShape(dev.geopulse.app.ui.theme.GeoRadius.control),
+        label = label?.let { { Text(it) } },
+        placeholder = { Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        leadingIcon = {
+            GeoVectorIcon(
+                resId = GeoIcons.Search,
+                contentDescription = null,
+                size = 18.dp,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                IconButton(onClick = { onQueryChange("") }) {
+                    GeoVectorIcon(
+                        resId = GeoIcons.Close,
+                        contentDescription = clearContentDescription,
+                        size = 18.dp,
+                    )
+                }
+            }
+        } else {
+            null
+        },
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
     )
 }

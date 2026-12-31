@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -29,7 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -72,6 +72,7 @@ import dev.geopulse.app.ui.components.GeoCard
 import dev.geopulse.app.ui.components.GeoConfirmDialog
 import dev.geopulse.app.ui.components.GeoDestructiveButton
 import dev.geopulse.app.ui.components.GeoEmptyStateView
+import dev.geopulse.app.ui.components.GeoFilterChip
 import dev.geopulse.app.ui.components.GeoIcons
 import dev.geopulse.app.ui.components.GeoOutlinedButton
 import dev.geopulse.app.ui.components.GeoOutlinedTextField
@@ -86,6 +87,7 @@ import dev.geopulse.app.ui.components.StatusTone
 import dev.geopulse.app.ui.permissions.PermissionHelper
 import dev.geopulse.app.ui.permissions.PermissionStatusSnapshot
 import dev.geopulse.app.ui.theme.GeoPulseTheme
+import dev.geopulse.app.ui.theme.GeoRadius
 import dev.geopulse.app.ui.theme.GeoSpacing
 import dev.geopulse.app.ui.theme.MidnightNavy800
 import dev.geopulse.app.ui.theme.MidnightNavy900
@@ -156,17 +158,22 @@ fun SettingsHubContent(
                 start = GeoSpacing.screenHorizontal,
                 top = GeoSpacing.screenVertical,
                 end = GeoSpacing.screenHorizontal,
-                bottom = 80.dp + navBarBottom,
+                bottom = 84.dp + navBarBottom,
             ),
             verticalArrangement = Arrangement.spacedBy(GeoSpacing.sectionGap),
         ) {
+            // Section 1: General & Theme
             item {
-                GeoSectionHeader(title = "Appearance & Theme")
-                Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                GeoSectionHeader(
+                    title = "General & Appearance",
+                    subtitle = "Interface theme and system color adaptation",
+                )
+                Spacer(modifier = Modifier.height(GeoSpacing.xs))
                 GeoCard {
                     Text(
                         text = "Color Theme",
                         style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(modifier = Modifier.height(GeoSpacing.sm))
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -185,6 +192,8 @@ fun SettingsHubContent(
                                             ThemeMode.LIGHT -> "Light"
                                             ThemeMode.DARK -> "Dark"
                                         },
+                                        maxLines = 1,
+                                        softWrap = false,
                                     )
                                 },
                             )
@@ -193,7 +202,7 @@ fun SettingsHubContent(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = GeoSpacing.sm),
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                         )
                         GeoSwitchRow(
                             title = "Material You Dynamic Color",
@@ -206,31 +215,35 @@ fun SettingsHubContent(
                 }
             }
 
+            // Section 2: Tracking & Location Preferences
             item {
-                GeoSectionHeader(title = "Tracking & Privacy")
-                Spacer(modifier = Modifier.height(GeoSpacing.sm))
-                GeoCard {
-                    GeoSwitchRow(
-                        title = "High-Accuracy GPS",
-                        subtitle = "Prefer GPS satellite precision over battery-saving fusion",
-                        checked = uiState.config.highAccuracy,
-                        onCheckedChange = onHighAccuracyChanged,
-                        iconRes = GeoIcons.Satellite,
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = GeoSpacing.xs),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    )
-                    GeoSwitchRow(
-                        title = "Include Battery Level in Payloads",
-                        subtitle = "Off by default. Shares device battery percentage with destinations.",
-                        checked = uiState.config.includeBatteryTelemetry,
-                        onCheckedChange = onIncludeBatteryChanged,
-                        iconRes = GeoIcons.Battery,
-                    )
-                }
-                Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                GeoSectionHeader(
+                    title = "Tracking & Location",
+                    subtitle = "GPS precision, payload fields, and background cadence",
+                )
+                Spacer(modifier = Modifier.height(GeoSpacing.xs))
                 GeoCard(contentPadding = PaddingValues(vertical = GeoSpacing.xs)) {
+                    Column(modifier = Modifier.padding(horizontal = GeoSpacing.cardPadding)) {
+                        GeoSwitchRow(
+                            title = "High-Accuracy GPS",
+                            subtitle = "Prefer satellite + Wi-Fi fusion over battery-saving fixes",
+                            checked = uiState.config.highAccuracy,
+                            onCheckedChange = onHighAccuracyChanged,
+                            iconRes = GeoIcons.Satellite,
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                        GeoSwitchRow(
+                            title = "Include Battery Telemetry",
+                            subtitle = "Off by default. Sends device battery level with location payloads.",
+                            checked = uiState.config.includeBatteryTelemetry,
+                            onCheckedChange = onIncludeBatteryChanged,
+                            iconRes = GeoIcons.Battery,
+                        )
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = GeoSpacing.cardPadding),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    )
                     SettingsNavigationItem(
                         title = "Schedules & Filters",
                         subtitle = "Every ${uiState.config.intervalMinutes} min • Movement & speed rules",
@@ -239,13 +252,13 @@ fun SettingsHubContent(
                     )
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = GeoSpacing.cardPadding),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                     )
                     val mapCfg = uiState.mapSnapshotConfig
                     val mapSummary = if (mapCfg.isConfiguredAndEnabled) {
                         "${mapCfg.provider.displayName} • ${mapCfg.style.displayName} • Zoom ${mapCfg.clampedZoom}"
                     } else {
-                        "Opt-in satellite map image • Off by default"
+                        "Opt-in satellite map snapshot • Off by default"
                     }
                     SettingsNavigationItem(
                         title = "Map Snapshot",
@@ -253,36 +266,56 @@ fun SettingsHubContent(
                         iconRes = GeoIcons.Image,
                         onClick = onOpenMapSnapshotSettings,
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = GeoSpacing.cardPadding),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    )
+                }
+            }
+
+            // Section 3: Notifications & Privacy
+            item {
+                GeoSectionHeader(
+                    title = "Notifications & Privacy",
+                    subtitle = "Foreground service alerts, runtime permissions, and tracking kill switch",
+                )
+                Spacer(modifier = Modifier.height(GeoSpacing.xs))
+                GeoCard(contentPadding = PaddingValues(vertical = GeoSpacing.xs)) {
                     SettingsNavigationItem(
                         title = "Permissions & Privacy",
-                        subtitle = "Runtime permissions, kill switch, and data handling",
+                        subtitle = if (uiState.config.trackingMasterEnabled) {
+                            "Tracking switch active • Manage location & notification permissions"
+                        } else {
+                            "Tracking master switch disabled • Open to inspect permissions"
+                        },
                         iconRes = GeoIcons.Privacy,
+                        trailingBadge = if (!uiState.config.trackingMasterEnabled) {
+                            { GeoStatusBadge(label = "Halted", tone = StatusTone.WARNING, iconRes = GeoIcons.Warning) }
+                        } else {
+                            null
+                        },
                         onClick = onOpenPrivacy,
                     )
                 }
             }
 
+            // Section 4: Data Management, Diagnostics & About
             item {
-                GeoSectionHeader(title = "System & Diagnostics")
-                Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                GeoSectionHeader(
+                    title = "Diagnostics, Data & About",
+                    subtitle = "System health, redacted logs, data reset, and version info",
+                )
+                Spacer(modifier = Modifier.height(GeoSpacing.xs))
                 GeoCard(contentPadding = PaddingValues(vertical = GeoSpacing.xs)) {
                     SettingsNavigationItem(
-                        title = "Diagnostics & Maintenance",
-                        subtitle = "Play Services status, sanitized logs, cache reset",
+                        title = "Diagnostics & Data Management",
+                        subtitle = "Play Services health, sanitized logs, clear history & app reset",
                         iconRes = GeoIcons.Terminal,
                         onClick = onOpenDiagnostics,
                     )
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = GeoSpacing.cardPadding),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                     )
                     SettingsNavigationItem(
                         title = "About GeoPulse",
-                        subtitle = "Version ${BuildConfig.VERSION_NAME}, What's New & licenses",
+                        subtitle = "Version ${BuildConfig.VERSION_NAME}, What's New & open-source licenses",
                         iconRes = GeoIcons.Info,
                         onClick = onOpenAbout,
                     )
@@ -327,6 +360,7 @@ fun MapSnapshotConfigSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(
             modifier = Modifier
@@ -344,6 +378,7 @@ fun MapSnapshotConfigSheet(
                     Text(
                         text = "Map Snapshot Settings",
                         style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = "Opt-in 1200×630 map image alongside your Coordinate Card.",
@@ -354,7 +389,7 @@ fun MapSnapshotConfigSheet(
                 GeoTextActionButton(text = "Done", onClick = onDismiss)
             }
 
-            GeoCard {
+            GeoCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 GeoSwitchRow(
                     title = "Enable Static Map Snapshot",
                     subtitle = "Generates geopulse-map.png on-demand and during dispatch",
@@ -373,6 +408,7 @@ fun MapSnapshotConfigSheet(
             Text(
                 text = "Static Map Provider",
                 style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -380,15 +416,10 @@ fun MapSnapshotConfigSheet(
                 verticalArrangement = Arrangement.spacedBy(GeoSpacing.xs),
             ) {
                 MapSnapshotProvider.entries.forEach { option ->
-                    FilterChip(
+                    GeoFilterChip(
+                        label = option.displayName,
                         selected = provider == option,
                         onClick = { provider = option },
-                        label = { Text(option.displayName) },
-                        leadingIcon = if (provider == option) {
-                            { GeoVectorIcon(resId = GeoIcons.Check, contentDescription = null, size = 16.dp) }
-                        } else {
-                            null
-                        },
                     )
                 }
             }
@@ -415,6 +446,7 @@ fun MapSnapshotConfigSheet(
             Text(
                 text = "Map Style",
                 style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 MapSnapshotStyle.entries.forEachIndexed { idx, styleOption ->
@@ -436,12 +468,12 @@ fun MapSnapshotConfigSheet(
                 Text(
                     text = "Zoom Level: $zoom",
                     style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Slider(
                     value = zoom.toFloat(),
                     onValueChange = { zoom = it.roundToInt().coerceIn(MapSnapshotConfig.MIN_ZOOM, MapSnapshotConfig.MAX_ZOOM) },
                     valueRange = MapSnapshotConfig.MIN_ZOOM.toFloat()..MapSnapshotConfig.MAX_ZOOM.toFloat(),
-                    steps = (MapSnapshotConfig.MAX_ZOOM - MapSnapshotConfig.MIN_ZOOM) - 1,
                 )
             }
 
@@ -474,12 +506,14 @@ private fun SettingsNavigationItem(
     subtitle: String,
     @DrawableRes iconRes: Int,
     onClick: () -> Unit,
+    trailingBadge: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 56.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = GeoSpacing.cardPadding, vertical = 14.dp),
+            .padding(horizontal = GeoSpacing.cardPadding, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -509,6 +543,10 @@ private fun SettingsNavigationItem(
             }
         }
         Spacer(modifier = Modifier.width(GeoSpacing.xs))
+        if (trailingBadge != null) {
+            trailingBadge()
+            Spacer(modifier = Modifier.width(GeoSpacing.xs))
+        }
         GeoVectorIcon(
             resId = GeoIcons.ChevronRight,
             contentDescription = "Open $title",
@@ -527,6 +565,7 @@ fun PrivacyPermissionsScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var snapshot by remember { mutableStateOf(PermissionHelper.readSnapshot(context)) }
+    var showKillSwitchConfirm by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -542,10 +581,31 @@ fun PrivacyPermissionsScreen(
         viewModel.events.collect { onShowMessage(it) }
     }
 
+    if (showKillSwitchConfirm) {
+        GeoConfirmDialog(
+            title = "Disable All Location Tracking?",
+            message = "Turning off the master tracking switch immediately stops any active foreground tracking service and prevents scheduled updates until re-enabled.",
+            confirmText = "Disable Tracking",
+            iconRes = GeoIcons.Security,
+            destructive = true,
+            onConfirm = {
+                showKillSwitchConfirm = false
+                viewModel.setTrackingMasterEnabled(false)
+            },
+            onDismiss = { showKillSwitchConfirm = false },
+        )
+    }
+
     PrivacyPermissionsContent(
         trackingMasterEnabled = uiState.config.trackingMasterEnabled,
         snapshot = snapshot,
-        onToggleMasterTracking = viewModel::setTrackingMasterEnabled,
+        onToggleMasterTracking = { enabled ->
+            if (!enabled && uiState.config.trackingMasterEnabled) {
+                showKillSwitchConfirm = true
+            } else {
+                viewModel.setTrackingMasterEnabled(enabled)
+            }
+        },
         onOpenAppSettings = { PermissionHelper.openAppSettings(context) },
         onOpenLocationSettings = { PermissionHelper.openLocationSettings(context) },
     )
@@ -575,26 +635,27 @@ fun PrivacyPermissionsContent(
                         GeoVectorIcon(
                             resId = GeoIcons.Privacy,
                             contentDescription = null,
-                            size = 22.dp,
+                            size = 20.dp,
                             tint = MaterialTheme.colorScheme.primary,
                         )
-                        Spacer(modifier = Modifier.width(GeoSpacing.sm))
+                        Spacer(modifier = Modifier.width(GeoSpacing.xs))
                         Text(
                             text = "Privacy Commitment",
                             style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                    Spacer(modifier = Modifier.height(GeoSpacing.xs))
                     Text(
-                        text = "GeoPulse only tracks when you explicitly choose to start tracking or trigger a one-time fix. " +
-                            "No data is shared without your configured destinations, optional battery percentage is off by default unless opted in under Settings, " +
-                            "and secrets are encrypted with Google Tink & Android Keystore.",
+                        text = "GeoPulse only captures location when you explicitly start tracking or request a one-time fix. " +
+                            "No data is transmitted without your configured destinations, optional battery telemetry is off by default, " +
+                            "and all credentials stay encrypted via Android Keystore and Google Tink.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     HorizontalDivider(
                         modifier = Modifier.padding(vertical = GeoSpacing.sm),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                     )
                     GeoSwitchRow(
                         title = "Allow Location Tracking",
@@ -609,21 +670,42 @@ fun PrivacyPermissionsContent(
             item {
                 GeoCard {
                     Text(
-                        text = "Android Permissions Status",
+                        text = "Android Permissions & Hardware",
                         style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
-                    PermissionStatusLine("Precise Location (ACCESS_FINE_LOCATION)", snapshot.hasFineLocation)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-                    PermissionStatusLine("Approximate Location (ACCESS_COARSE_LOCATION)", snapshot.hasCoarseLocation)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-                    PermissionStatusLine("Background Location (ACCESS_BACKGROUND_LOCATION)", snapshot.hasBackgroundLocation)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-                    PermissionStatusLine("Notifications (POST_NOTIFICATIONS)", snapshot.hasPostNotifications)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-                    PermissionStatusLine("Device GPS Services", snapshot.isDeviceLocationEnabled)
+                    Spacer(modifier = Modifier.height(GeoSpacing.xs))
+                    PermissionStatusLine(
+                        title = "Precise Location",
+                        subtitle = "ACCESS_FINE_LOCATION",
+                        granted = snapshot.hasFineLocation,
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    PermissionStatusLine(
+                        title = "Approximate Location",
+                        subtitle = "ACCESS_COARSE_LOCATION",
+                        granted = snapshot.hasCoarseLocation,
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    PermissionStatusLine(
+                        title = "Background Location",
+                        subtitle = "ACCESS_BACKGROUND_LOCATION",
+                        granted = snapshot.hasBackgroundLocation,
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    PermissionStatusLine(
+                        title = "Tracking Notification",
+                        subtitle = "POST_NOTIFICATIONS",
+                        granted = snapshot.hasPostNotifications,
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    PermissionStatusLine(
+                        title = "Device GPS Services",
+                        subtitle = "System Location Toggle",
+                        granted = snapshot.isDeviceLocationEnabled,
+                    )
 
-                    Spacer(modifier = Modifier.height(GeoSpacing.lg))
+                    Spacer(modifier = Modifier.height(GeoSpacing.md))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
@@ -648,20 +730,37 @@ fun PrivacyPermissionsContent(
 }
 
 @Composable
-private fun PermissionStatusLine(label: String, granted: Boolean) {
+private fun PermissionStatusLine(
+    title: String,
+    granted: Boolean,
+    subtitle: String? = null,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp),
+            .defaultMinSize(minHeight = 48.dp)
+            .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = GeoPulseTheme.telemetryTypography.codeSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         Spacer(modifier = Modifier.width(GeoSpacing.sm))
         GeoStatusBadge(
             label = if (granted) "Granted" else "Off",
@@ -677,17 +776,49 @@ fun DiagnosticsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showClearLogsConfirm by remember { mutableStateOf(false) }
+    var showClearHistoryConfirm by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { onShowMessage(it) }
     }
 
+    if (showClearLogsConfirm) {
+        GeoConfirmDialog(
+            title = "Clear Diagnostic Logs?",
+            message = "Remove all recorded diagnostic entries from this device. Your saved integrations and location history remain untouched.",
+            confirmText = "Clear Logs",
+            iconRes = GeoIcons.Delete,
+            destructive = true,
+            onConfirm = {
+                showClearLogsConfirm = false
+                viewModel.clearDiagnosticLogs()
+            },
+            onDismiss = { showClearLogsConfirm = false },
+        )
+    }
+
+    if (showClearHistoryConfirm) {
+        GeoConfirmDialog(
+            title = "Clear Location & Delivery History?",
+            message = "Permanently delete all saved GPS event history and delivery attempt logs from Room storage.",
+            confirmText = "Clear History",
+            iconRes = GeoIcons.History,
+            destructive = true,
+            onConfirm = {
+                showClearHistoryConfirm = false
+                viewModel.clearEventHistory()
+            },
+            onDismiss = { showClearHistoryConfirm = false },
+        )
+    }
+
     if (showResetConfirm) {
         GeoConfirmDialog(
-            title = "Reset GeoPulse?",
-            message = "This stops active tracking and deletes all destination credentials, schedules, event history, and logs.",
-            confirmText = "Reset All Data",
+            title = "Reset All GeoPulse Data?",
+            message = "Stops any active tracking and permanently erases all destination credentials, schedules, map API keys, history, and logs.",
+            confirmText = "Reset Everything",
             iconRes = GeoIcons.Warning,
             destructive = true,
             onConfirm = {
@@ -701,8 +832,8 @@ fun DiagnosticsScreen(
     DiagnosticsContent(
         uiState = uiState,
         onFilterLevel = viewModel::setDiagnosticLevelFilter,
-        onClearLogs = viewModel::clearDiagnosticLogs,
-        onClearHistory = viewModel::clearEventHistory,
+        onClearLogs = { showClearLogsConfirm = true },
+        onClearHistory = { showClearHistoryConfirm = true },
         onResetApp = { showResetConfirm = true },
     )
 }
@@ -730,14 +861,15 @@ fun DiagnosticsContent(
                     Text(
                         text = "Runtime Health",
                         style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
-                    PermissionStatusLine("Google Play Services (Fused Location)", uiState.playServicesAvailable)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                    Spacer(modifier = Modifier.height(GeoSpacing.xs))
+                    PermissionStatusLine("Google Play Services", uiState.playServicesAvailable, "Fused Location Provider")
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                     PermissionStatusLine("Device GPS Services", uiState.gpsEnabled)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-                    PermissionStatusLine("Google Maps Compose API Key", uiState.mapsApiKeyConfigured)
-                    Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    PermissionStatusLine("Google Maps Compose Key", uiState.mapsApiKeyConfigured)
+                    Spacer(modifier = Modifier.height(GeoSpacing.xs))
                     Text(
                         text = "Configured Integrations: ${uiState.destinationCount}",
                         style = MaterialTheme.typography.bodySmall,
@@ -747,12 +879,13 @@ fun DiagnosticsContent(
             }
 
             item {
-                GeoCard {
-                    Text(
-                        text = "Maintenance & Data",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Spacer(modifier = Modifier.height(GeoSpacing.md))
+                val semantic = GeoPulseTheme.semanticColors
+                GeoSectionHeader(
+                    title = "Data Management",
+                    subtitle = "Destructive maintenance operations require confirmation",
+                )
+                Spacer(modifier = Modifier.height(GeoSpacing.xs))
+                GeoCard(borderColor = semantic.danger.copy(alpha = 0.35f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(GeoSpacing.sm),
@@ -785,20 +918,20 @@ fun DiagnosticsContent(
                     title = "Diagnostic Logs",
                     subtitle = "Secret tokens and webhook keys are automatically redacted",
                 )
-                Spacer(modifier = Modifier.height(GeoSpacing.sm))
+                Spacer(modifier = Modifier.height(GeoSpacing.xs))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(GeoSpacing.xs)) {
                     item {
-                        FilterChip(
+                        GeoFilterChip(
+                            label = "All",
                             selected = uiState.selectedDiagnosticLevel == null,
                             onClick = { onFilterLevel(null) },
-                            label = { Text("All") },
                         )
                     }
                     items(DiagnosticLevel.entries) { lvl ->
-                        FilterChip(
+                        GeoFilterChip(
+                            label = lvl.name,
                             selected = uiState.selectedDiagnosticLevel == lvl,
                             onClick = { onFilterLevel(lvl) },
-                            label = { Text(lvl.name) },
                         )
                     }
                 }
@@ -868,26 +1001,27 @@ fun AboutScreen(modifier: Modifier = Modifier) {
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(88.dp)
-                                .clip(RoundedCornerShape(24.dp))
+                                .size(84.dp)
+                                .clip(RoundedCornerShape(20.dp))
                                 .background(MidnightNavy900)
                                 .border(
                                     width = 1.dp,
                                     color = MidnightNavy800,
-                                    shape = RoundedCornerShape(24.dp),
+                                    shape = RoundedCornerShape(20.dp),
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Image(
                                 painter = painterResource(id = R.drawable.ic_splash_brand),
                                 contentDescription = "GeoPulse logo",
-                                modifier = Modifier.size(72.dp),
+                                modifier = Modifier.size(68.dp),
                             )
                         }
                         Spacer(modifier = Modifier.height(GeoSpacing.md))
                         Text(
                             text = "GeoPulse",
                             style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(modifier = Modifier.height(GeoSpacing.xxs))
                         Text(
@@ -908,15 +1042,16 @@ fun AboutScreen(modifier: Modifier = Modifier) {
             item {
                 GeoCard {
                     Text(
-                        text = "What's New in 2.0",
+                        text = "What's New in 2.1.0",
                         style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(modifier = Modifier.height(GeoSpacing.sm))
                     val highlights = listOf(
-                        "Dual image cards — Apple-minimal offline Coordinate Card + opt-in 1200×630 Satellite Map Snapshot",
-                        "Swipeable 2-page Coordinate & Map preview modal with per-page Share and Save to Photos",
-                        "Encrypted Map Snapshot provider configuration (Google Static Maps & Mapbox Static) in Settings",
-                        "Redesigned Midnight Navy minimal pulse launcher icon & Pixel edge-to-edge UI refinements",
+                        "Precision dark-first Material 3 telemetry design system with standardized cards, typography, and 48dp touch targets",
+                        "Separated Location History and Delivery History tabs with sorting, HTTP codes, and attempt status isolation",
+                        "Enhanced Live Map recovery for permission-denied states, separate camera recentering, and dark map styling",
+                        "Dual 1200×630 image cards — offline Coordinate Card + opt-in encrypted Satellite Map Snapshot",
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(GeoSpacing.xs)) {
                         highlights.forEach { bullet ->
@@ -949,6 +1084,7 @@ fun AboutScreen(modifier: Modifier = Modifier) {
                     Text(
                         text = "Open-Source Licenses & Attribution",
                         style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(modifier = Modifier.height(GeoSpacing.sm))
                     val libs = listOf(
@@ -997,7 +1133,8 @@ fun AboutScreen(modifier: Modifier = Modifier) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(GeoRadius.tile))
                                 .clickable { runCatching { uriHandler.openUri(url) } }
                                 .padding(vertical = 10.dp),
                         ) {
@@ -1018,7 +1155,7 @@ fun AboutScreen(modifier: Modifier = Modifier) {
                             )
                         }
                         if (idx < libs.lastIndex) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                         }
                     }
                 }
@@ -1029,6 +1166,7 @@ fun AboutScreen(modifier: Modifier = Modifier) {
                     Text(
                         text = "Developer & Setup",
                         style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(modifier = Modifier.height(GeoSpacing.sm))
                     Text(

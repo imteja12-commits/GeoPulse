@@ -34,8 +34,8 @@ Every location request—whether a single on-demand ping or continuous periodic 
   - **Device Battery Percentage Opt-In**: Excluded by default (`includeBatteryTelemetry = false`); never read from `BatteryManager` or included in outbound payloads or generated image cards unless explicitly enabled in Settings.
   - **Automatic Secret Redaction (`SecretRedactor`)**: Strips Telegram bot tokens, Discord/Slack webhook tokens, Google Maps `AIza...` / `key=` / Mapbox `access_token=`, query tokens, bearer credentials, and user/password metadata from diagnostic logs and `toString()` output.
   - **Encrypted Storage & Disabled Cloud Backup**: `android:allowBackup="false"` alongside strict backup/device-transfer exclusion rules (`Tink` + `DataStore` for both destinations and Map Snapshot API keys).
-- **Material 3 Design System (v2.0.0 Pixel Polish)**:
-  - Sticky-immersive navigation bar with flush bottom navigation, auto-stepping single-line home metrics (`Acc.`, `Speed`, `Next`), Midnight Navy minimal geometric concentric pulse launcher & splash icon (`#081426` / `#00B4D8`), Material You Dynamic Color, bundled **Inter** + **JetBrains Mono** typography, **Lucide v1.96.0** + official brand vector icons (zero emojis), and verified responsive tablet & `1.5x` font-scale layouts.
+- **Material 3 Design System (v2.1.0 UI/UX Upgrade)**:
+  - Unified dark-first telemetry palette (`#080F1D` / `#111C2E` / `#18263B` with `#08C5E8` cyan accent), hairline `1dp` borders, separated Location & Delivery History tabs, permission-denied recovery on Live Map, minimum `48dp` interactive targets with `reducedMotion` support, Midnight Navy minimal geometric pulse icon, bundled **Inter** + tabular **JetBrains Mono** typography, **Lucide v1.96.0** + official brand vector icons (zero emojis), and verified responsive small-phone (`360dp`), landscape, tablet, and `1.5x` font-scale layouts.
 
 ---
 
@@ -45,9 +45,9 @@ Every location request—whether a single on-demand ping or continuous periodic 
 | :---: | :---: | :---: | :---: |
 | ![Onboarding Light](docs/screenshots/01_onboarding_light.png) | ![Dashboard Light](docs/screenshots/02_dashboard_active_light.png) | ![Coordinate Card Sheet](docs/screenshots/16_coordinate_card_sheet.png) | ![Map Snapshot Ready](docs/screenshots/17_coordinate_card_map_ready.png) |
 
-| Live Telemetry Radar (Dark) | Integrations | Event History & Delivery Status | About v2.0 & Licenses |
+| Live Telemetry Radar (Dark) | Integrations | Event History & Delivery Status | About v2.1.0 & Licenses |
 | :---: | :---: | :---: | :---: |
-| ![Live Map Dark](docs/screenshots/12_live_map_dark.png) | ![Integrations Light](docs/screenshots/04_integrations_light.png) | ![History Light](docs/screenshots/05_history_light.png) | ![About v2.0](docs/screenshots/10_about_light.png) |
+| ![Live Map Dark](docs/screenshots/12_live_map_dark.png) | ![Integrations Light](docs/screenshots/04_integrations_light.png) | ![History Light](docs/screenshots/05_history_light.png) | ![About v2.1.0](docs/screenshots/10_about_light.png) |
 
 | Periodic Schedules | Settings | Permissions & Privacy | Tablet Responsive Layout |
 | :---: | :---: | :---: | :---: |
@@ -143,7 +143,7 @@ To enable signed APK uploads in your fork/repository under **Settings → Secret
 
 ## Verification, Policy Audit & Open-Source License
 
-- **Test Suite & Visual Snapshots**: 52/52 automated tests passing (`0` failures, `0` skipped) across pure-JVM unit tests, `MockWebServer`, `MapSnapshotRendererTest`, Room Robolectric, Compose behavior, `lintDebug` (`0` errors), release R8 minification, and 18/18 Roborazzi golden screenshots across light, dark, `1.5x` font scale, tablet, and dual-image preview states. See [`docs/testing.md`](docs/testing.md).
+- **Test Suite & Visual Snapshots**: 61/61 automated tests passing (`0` failures, `0` skipped) across pure-JVM unit tests, `MockWebServer`, `MapSnapshotRendererTest`, Room Robolectric, Compose behavior, `lintDebug` (`0` errors), release R8 minification, and 23/23 Roborazzi golden screenshots across light, dark, `360dp` small phone, landscape, `1.5x` font scale, tablet, permission-denied recovery, and dual-image preview states. See [`docs/testing.md`](docs/testing.md).
 - **Google Play Policy Compliance**: Automated audit verified zero `Critical` findings, explicit prominent disclosure language, user-initiated foreground service controls, and opt-in-only device diagnostics. See [`docs/play_policy_compliance_report.md`](docs/play_policy_compliance_report.md).
 - **Open-Source License**: GeoPulse is released under the permissive [**Apache License, Version 2.0**](LICENSE) — anyone is free to use, modify, fork, and distribute it.
 - **Third-Party Libraries & Attributions**: Complete dependency versions, repositories, and open-source licenses are listed in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).

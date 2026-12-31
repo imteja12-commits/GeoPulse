@@ -276,4 +276,152 @@ class GeoPulseUiBehaviorTest {
         composeRule.onNodeWithText("0.0 km/h").assertIsDisplayed()
         composeRule.onNodeWithText("Next").assertIsDisplayed()
     }
+
+    @Test
+    fun liveMap_permissionDenied_showsRecoveryCtaAndHidesCoordinates() {
+        var grantClicked = false
+        var settingsClicked = false
+        composeRule.setContent {
+            GeoPulseTheme(darkTheme = true, forceReducedMotion = true) {
+                dev.geopulse.app.ui.screens.livemap.LiveMapContent(
+                    uiState = dev.geopulse.app.ui.screens.livemap.LiveMapUiState(
+                        trackingState = TrackingState(
+                            status = TrackingStatus.IDLE,
+                            lastSample = sampleGps(),
+                        ),
+                        isMapsConfigured = false,
+                        isPlayServicesAvailable = true,
+                    ),
+                    hasLocationPermission = false,
+                    onGrantPermission = { grantClicked = true },
+                    onOpenAppSettings = { settingsClicked = true },
+                    onPingNow = {},
+                    onStart = {},
+                    onPause = {},
+                    onResume = {},
+                    onStop = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Permission Needed").assertIsDisplayed()
+        composeRule.onNodeWithText("Location permission required").assertIsDisplayed()
+        composeRule.onNodeWithText("Grant Location").performClick()
+        composeRule.onNodeWithText("Settings").performClick()
+        assertTrue(grantClicked)
+        assertTrue(settingsClicked)
+    }
+
+    @Test
+    fun history_switchesToDeliveryTabAndShowsAttemptMetadata() {
+        val event = LocationEventWithDeliveries(
+            id = 12L,
+            sample = sampleGps(),
+            triggerMode = TriggerMode.PERIODIC,
+            deliveries = listOf(
+                DeliveryRecord(
+                    id = 3L,
+                    eventId = 12L,
+                    destinationId = "wh",
+                    destinationName = "Fleet Webhook",
+                    destinationType = DestinationType.WEBHOOK,
+                    status = DeliveryStatus.FAILED,
+                    attemptCount = 3,
+                    httpCode = 503,
+                    message = "Service unavailable",
+                    timestampMillis = 1_766_592_000_000L,
+                ),
+            ),
+        )
+
+        composeRule.setContent {
+            GeoPulseTheme(darkTheme = true, forceReducedMotion = true) {
+                HistoryContent(
+                    uiState = HistoryUiState(events = listOf(event), isLoading = false),
+                    onFilterSelected = {},
+                    onSearchChanged = {},
+                    onSelectEvent = {},
+                    onClearHistory = {},
+                    onStartTracking = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Delivery History").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Fleet Webhook").assertIsDisplayed()
+        assertEquals(
+            2,
+            composeRule.onAllNodes(androidx.compose.ui.test.hasText("Failed")).fetchSemanticsNodes().size,
+        )
+        composeRule.onNodeWithText("Attempts: 3 • HTTP 503 • Fix: 37.4221, -122.0839").assertIsDisplayed()
+        composeRule.onNodeWithText("Service unavailable").assertIsDisplayed()
+    }
+
+    @Test
+    fun dashboard_pausedAndUnavailableMetrics_showsDashAndHandlesResumeStopDismiss() {
+        var resumed = false
+        var stopped = false
+        var dismissed = false
+        composeRule.setContent {
+            GeoPulseTheme(darkTheme = true, forceReducedMotion = true) {
+                DashboardContent(
+                    uiState = DashboardUiState(
+                        trackingState = TrackingState(
+                            status = TrackingStatus.PAUSED,
+                            lastSample = sampleGps().copy(altitudeMeters = null, speedMetersPerSecond = null),
+                            lastErrorMessage = "Network timeout",
+                        ),
+                        config = TrackingConfig(),
+                    ),
+                    permissionSnapshot = grantedSnapshot,
+                    onStartTracking = {},
+                    onOneTimeLocation = {},
+                    onPauseTracking = {},
+                    onResumeTracking = { resumed = true },
+                    onStopTracking = { stopped = true },
+                    onOpenSchedules = {},
+                    onOpenIntegrations = {},
+                    onOpenPrivacy = {},
+                    onGrantPermission = {},
+                    onOpenLocationSettings = {},
+                    onDismissError = { dismissed = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Tracking Paused").assertIsDisplayed()
+        composeRule.onNodeWithText("Network timeout").assertIsDisplayed()
+        composeRule.onAllNodes(androidx.compose.ui.test.hasText("—")).let { nodes ->
+            assertEquals(2, nodes.fetchSemanticsNodes().size)
+        }
+        composeRule.onNodeWithText("Dismiss").performClick()
+        composeRule.onNodeWithText("Resume").performClick()
+        composeRule.onNodeWithText("Stop").performClick()
+        assertTrue(dismissed)
+        assertTrue(resumed)
+        assertTrue(stopped)
+    }
+
+    @Test
+    fun accessibility_designSystemButtonsMeetMinimum48dpHeight() {
+        composeRule.setContent {
+            GeoPulseTheme(darkTheme = true, forceReducedMotion = true) {
+                androidx.compose.foundation.layout.Column {
+                    dev.geopulse.app.ui.components.GeoPrimaryButton(text = "PrimaryBtn", onClick = {})
+                    dev.geopulse.app.ui.components.GeoTonalButton(text = "TonalBtn", onClick = {})
+                    dev.geopulse.app.ui.components.GeoOutlinedButton(text = "OutlinedBtn", onClick = {})
+                    dev.geopulse.app.ui.components.GeoDestructiveButton(text = "DestructiveBtn", onClick = {})
+                    dev.geopulse.app.ui.components.GeoTextActionButton(text = "TextActionBtn", onClick = {})
+                }
+            }
+        }
+
+        listOf("PrimaryBtn", "TonalBtn", "OutlinedBtn", "DestructiveBtn", "TextActionBtn").forEach { label ->
+            val bounds = composeRule.onNodeWithText(label).fetchSemanticsNode().boundsInRoot
+            val heightPx = bounds.bottom - bounds.top
+            val minPx = composeRule.density.density * 48f - 1f
+            assertTrue("Expected $label >= 48dp height, was ${heightPx / composeRule.density.density}dp", heightPx >= minPx)
+        }
+    }
 }
